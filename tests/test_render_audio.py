@@ -805,3 +805,24 @@ def test_keyguard_render_phase_drops_only_keys_that_act_on_live():
     assert w.keyguard_decision(D, w.LLKHF_INJECTED, 111, live, vk=0x1B, phase="render") is False
     assert w.keyguard_decision(0x0101, 0, 111, live, vk=0x1B, phase="render") is False
     assert w.keyguard_decision(D, 0, 222, live, vk=0x1B, phase="render") is False
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="win_ui is Windows-only")
+def test_guard_returns_focus_only_when_live_took_it():
+    """2026-11-06: after a render Live stayed in front, so typing kept landing
+    in Live (unguarded) until the user clicked their own window."""
+    from ableton_mcp_max import win_ui as w
+    live = {111}
+    assert w.should_return_focus(222, 111, live) is True    # terminal -> Live
+    assert w.should_return_focus(111, 111, live) is False   # user was in Live
+    assert w.should_return_focus(222, 333, live) is False   # user moved on
+    assert w.should_return_focus(0, 111, live) is False     # nothing to return to
+
+
+def test_focus_result_is_reported(wired, monkeypatch):
+    wired.sliders.update(_range_sliders(16.0, 32.0))
+    g = _fake_guard(0)
+    g.focus_returned = True
+    monkeypatch.setattr(server, "_render_key_guard", lambda pid: g)
+    out = json.loads(server.render_audio(None, "track", start_bar=5, end_bar=13))
+    assert out["data"]["key_guard"]["focus_returned"] is True

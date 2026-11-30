@@ -3463,6 +3463,10 @@ def _with_key_guard(res, guard):
         return res
     report = {"installed": bool(guard.installed), "blocked": int(guard.blocked),
               "passed": int(getattr(guard, "passed", 0))}
+    # focus_returned: True/False when Live was left in front of the user's
+    # window and the guard tried to give focus back; absent otherwise.
+    if getattr(guard, "focus_returned", None) is not None:
+        report["focus_returned"] = bool(guard.focus_returned)
     if guard.blocked:
         logger.info("render_audio: key guard dropped %d key press(es) aimed at "
                     "Live during the render", guard.blocked)
