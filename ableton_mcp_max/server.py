@@ -2549,6 +2549,22 @@ def _find_saved_set(basename):
             continue
         if m > best_mtime:
             best, best_mtime = cand, m
+    if best or IS_WINDOWS:
+        return best
+    # Live saves into its last-used folder, which is often none of the roots
+    # above, and into an existing project when that folder is one (no
+    # '<name> Project' wrapper then). Live logs nothing on a Save-As, so ask
+    # Spotlight for the file by name; the newest exact match wins.
+    want = "%s.als" % basename
+    for cand in _mdfind_named(want):
+        if os.path.basename(cand) != want or "/.Trash/" in cand:
+            continue
+        try:
+            m = os.path.getmtime(cand)
+        except OSError:
+            continue
+        if m > best_mtime:
+            best, best_mtime = cand, m
     return best
 
 
