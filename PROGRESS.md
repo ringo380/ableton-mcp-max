@@ -29,6 +29,13 @@ macOS permission, as observed: the same System Events call failed from an ssh se
 to the app that runs the server, not to Live. README, the docs page and the tool descriptions
 say so now.
 
+Branch re-run on the Mac through the real entry point (`uv run ableton-mcp-max`): status, the
+no-argument server answering an MCP initialize on stdout, a real register / status /
+unregister against the `claude` command (user scope, repo files untouched), then Save-As,
+two Serum edits, a patch read and an export on 12.4.16. One limit seen: a set that sits
+outside any Live Project folder makes Save raise "must save the Set into a Project folder",
+which `save_set` reports as "looks untitled". Not fixed; Save-As is the way out.
+
 Test hazard to remember: on macOS a Save-As lands wherever Live last saved. The test set went
 into a real project folder. Open or save a scratch project first, before any Save-As test.
 
