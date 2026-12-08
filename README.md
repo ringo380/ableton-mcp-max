@@ -9,20 +9,40 @@ toward broad Live Object Model coverage.
 ## Install
 Runs on macOS and Windows (Live 11 or 12). Needs [uv](https://docs.astral.sh/uv/).
 
-1. Install the Live Remote Script:
-   - macOS: `bash scripts/install_remote_script.sh`
-   - Windows: `powershell -ExecutionPolicy Bypass -File scripts\install_remote_script.ps1`
+1. From this folder, run:
+
+   ```
+   uv run ableton-mcp-max install
+   ```
+
+   It copies the Remote Script into every Ableton Live it finds and registers the
+   MCP server with Claude Code. Running it again changes nothing.
 2. Restart Ableton Live; enable **AbletonMCP** under Settings → Link, Tempo & MIDI → Control Surface (Settings is under the Live menu on macOS, the Options menu on Windows).
-3. Register the MCP server with Claude Code:
-   - macOS: `bash scripts/register_mcp.sh`
-   - Windows: `powershell -ExecutionPolicy Bypass -File scripts\register_mcp.ps1`
-4. Restart Claude Code.
+3. Restart Claude Code.
+
+`uv run ableton-mcp-max status` shows what is installed and whether Live is answering.
 
 The tools that drive Live's own windows (`save_set`, `save_set_as`, `render_audio`,
-`restart_live`, `set_arrangement_automation`) use System Events on macOS (Live needs
-Accessibility permission) and Live's native menu, UI Automation and the stock Save
-dialog on Windows. On Windows they briefly bring Live's Save dialog to the front to
-type a file name.
+`restart_live`, `set_arrangement_automation`, and the Serum and Ozone edits that
+reload the set) use System Events on macOS and Live's native menu, UI Automation and
+the stock Save dialog on Windows. On macOS the app that runs Claude Code (Terminal,
+iTerm, or the Claude app) needs Accessibility permission, under System Settings →
+Privacy & Security → Accessibility. The permission belongs to that app, not to Live.
+The Mac must be unlocked, and Live comes to the front for a few seconds. On Windows
+they briefly bring Live's Save dialog to the front to type a file name.
+
+## Uninstall
+
+```
+uv run ableton-mcp-max uninstall
+```
+
+This removes the Remote Script from every Live, the Claude Code registration, and
+the catalog cache in `~/.ableton-mcp`. It does not touch your Live sets, rendered
+audio, presets or stems. Restart Live afterwards, then delete this folder. If the
+`AbletonMCP` control surface in Live belongs to a different project, it is left in
+place unless you pass `--force`. Backups of earlier Remote Scripts stay in
+`~/.ableton-mcp-rs-backups` unless you pass `--purge`.
 
 **Optional - per-track + master metering:** drag `m4l/MCP Tap.amxd` into Live's
 browser (onto User Library) once - a plain file-copy isn't indexed by the browser
@@ -35,6 +55,8 @@ the v0.7.0 master-only `MCP Audio Tap`.)
 
 ## Commands
 
+- `/ableton:setup` - guided first-run setup: install the Remote Script, enable the Control Surface, verify the connection.
+- `/ableton:uninstall` - remove the Remote Script and the catalog cache before removing the plugin.
 - `/ableton:best-practices` - cross-cutting tool-usage etiquette (restart protocol, write-lag, MIDI extended API, connection triage).
 - `/ableton:new-track` - best-practice workflow for establishing a new track via the MCP.
 - `/ableton:add-to-track` - guided sequence for adding devices or clips to an existing track.

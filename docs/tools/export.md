@@ -40,7 +40,8 @@ render_audio(
 
 Bounce the set's Main output to an audio file on disk (there is no LOM
 render API - this drives Live's Export Audio/Video dialog: via System
-Events on macOS, so Live needs Accessibility permission; via UI Automation
+Events on macOS, so the app running Claude Code needs Accessibility
+permission; via UI Automation
 and the Windows Save dialog on Windows. It briefly focuses Live and switches
 it to the Arrangement view).
 

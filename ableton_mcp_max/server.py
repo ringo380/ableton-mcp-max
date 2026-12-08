@@ -2918,9 +2918,9 @@ def set_auto_warp_long_samples(ctx: Context, enabled: bool = False,
 @mcp.tool()
 def save_set(ctx: Context, name: str = "") -> str:
     """Save the current Live set to disk (there is no LOM save API — this drives
-    Live's save UI: via System Events on macOS, so Live must have Accessibility
-    permission; via Live's menu and the Windows Save dialog on Windows. A
-    Save-As briefly brings Live to the front).
+    Live's save UI: via System Events on macOS, so the app running Claude Code
+    needs Accessibility permission; via Live's menu and the Windows Save dialog
+    on Windows. A Save-As briefly brings Live to the front).
 
     name: leave empty to save a TITLED set in place (File > Save Live Set; a
       no-op if clean). For an UNTITLED set you MUST pass a name (an empty call
@@ -3787,7 +3787,8 @@ def render_audio(ctx: Context, name: str, start_bar: Optional[int] = None,
                  dither: str = "No Dither", timeout: float = 600.0) -> str:
     """Bounce the set's Main output to an audio file on disk (there is no LOM
     render API - this drives Live's Export Audio/Video dialog: via System
-    Events on macOS, so Live needs Accessibility permission; via UI Automation
+    Events on macOS, so the app running Claude Code needs Accessibility
+    permission; via UI Automation
     and the Windows Save dialog on Windows. It briefly focuses Live and switches
     it to the Arrangement view).
 
