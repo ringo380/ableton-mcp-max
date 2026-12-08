@@ -66,10 +66,25 @@ the server reconnects - just retry once.
 
 > **Manual install (without the plugin):** clone
 > [the repo](https://github.com/ringo380/ableton-mcp-max), run
-> `bash scripts/install_remote_script.sh` (Windows:
-> `powershell -ExecutionPolicy Bypass -File scripts\install_remote_script.ps1`),
-> enable the Control Surface, run `bash scripts/register_mcp.sh` (Windows:
-> `scripts\register_mcp.ps1`), then restart Claude Code.
+> `uv run ableton-mcp-max install` in it, enable the Control Surface, then restart
+> Claude Code.
+
+### macOS permission
+
+Saving, exporting audio, restarting Live, arrangement automation, and the Serum and
+Ozone edits that reload the set work Live's own menus, because Live has no scripting
+command for them. On macOS the app that runs Claude Code (for example,
+Terminal) needs Accessibility permission for that, under **System Settings →
+Privacy & Security → Accessibility**. The permission belongs to that app, not to
+Live. The Mac must be unlocked, and Live comes to the front for a few seconds.
+
+### Uninstall
+
+Run `/ableton:uninstall` (or `uv run ableton-mcp-max uninstall` in a manual install).
+It removes the Remote Script from every Live, the Claude Code registration, and the
+catalog cache. Your Live sets, rendered audio, presets and stems are not touched.
+Restart Live afterwards, then remove the plugin with
+`/plugin uninstall ableton@robworks-claude-code-plugins`.
 
 ---
 

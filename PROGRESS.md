@@ -1,5 +1,44 @@
 # ableton-mcp-max — Progress
 
+## Install, uninstall and macOS Live 12.4.16 (2026-12-08, v0.37.0)
+`uv run ableton-mcp-max install | uninstall | status` (`ableton_mcp_max/installer.py`, entry
+point `cli.py`; no command still runs the server, and the commands never import it). Install
+copies the Remote Script into every Live found and registers the server with Claude Code;
+re-running changes nothing. Uninstall removes the Remote Script (only when it is this
+project's, unless `--force`), the registration and `~/.ableton-mcp`; it keeps
+`~/.ableton-mcp-rs-backups` unless `--purge`. A copy used as a plugin skips the registration.
+`/ableton:setup` uses it; `/ableton:uninstall` is new. The old scripts are unchanged.
+Checked for real on macOS: status, uninstall, install, install again and status against
+Live 12.4.16's bundle, no sudo needed. On Windows only `status` was run for real.
+
+First run of a release on macOS Live 12.4.16 (v0.36.0, clean clone, driven from Terminal):
+connect, tracks, clips, notes, Serum 2 load, Save-As, save in place and three exports passed.
+Every Serum edit failed with "Could not resolve the current set's .als path". Three causes,
+all fixed here and re-run green on that Live (macro, oscillator, patch and FX reads, twice):
+- Live logs nothing on a Save-As, and the fallback looked only in five standard folders for a
+  "<name> Project" wrapper. Live saves into its last-used folder, and into an existing project
+  with no wrapper when that folder is one. `_find_saved_set` now asks Spotlight by name.
+- The preferences folder was chosen by a text sort: "Live 12.4.16" sorts before "Live 12.4.7",
+  so an old version's Log.txt was read. `order_pref_dirs` is numeric on both platforms now.
+- Spotlight drops a file briefly while Live rewrites it; the lookup retries for 4 s and the
+  path is remembered.
+Still not tested: Serum 2.1.5 (the Mac has 2.1.4), any Ozone control on macOS at this build.
+
+macOS permission, as observed: the same System Events call failed from an ssh session
+("osascript is not allowed assistive access") and worked from Terminal. The permission belongs
+to the app that runs the server, not to Live. README, the docs page and the tool descriptions
+say so now.
+
+Branch re-run on the Mac through the real entry point (`uv run ableton-mcp-max`): status, the
+no-argument server answering an MCP initialize on stdout, a real register / status /
+unregister against the `claude` command (user scope, repo files untouched), then Save-As,
+two Serum edits, a patch read and an export on 12.4.16. One limit seen: a set that sits
+outside any Live Project folder makes Save raise "must save the Set into a Project folder",
+which `save_set` reports as "looks untitled". Not fixed; Save-As is the way out.
+
+Test hazard to remember: on macOS a Save-As lands wherever Live last saved. The test set went
+into a real project folder. Open or save a scratch project first, before any Save-As test.
+
 ## Live prompts after a crash: answer_live_prompt (2026-11-02, unreleased)
 Live 12.4.16 on Windows can die inside `UIAutomationCore.dll` (0xc0000409) while `render_audio`
 drives the Export dialog (intermittent: seen twice, 2026-10-31 and 2026-11-02, with runs of

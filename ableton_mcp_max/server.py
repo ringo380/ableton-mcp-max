@@ -1948,6 +1948,14 @@ def _win_pref_dirs():
     return [os.path.join(p, "Preferences") for p in parents]
 
 
+def _mac_pref_dirs():
+    """macOS 'Live x.y.z' preference dirs, best LAST: the running Live's exact
+    version when known, else the highest version (numeric sort)."""
+    return plat.order_pref_dirs(
+        sys.platform, glob.glob(os.path.join(_prefs_base(), "Live *")),
+        _running_live_version())
+
+
 def _documents_dir():
     """The user's Documents known folder (follows OneDrive redirection on
     Windows), or None if it can't be resolved."""
@@ -2534,9 +2542,11 @@ def _save_search_roots():
 _SAVED_SET_PATHS = {}
 
 
-def _find_saved_set(basename):
+def _find_saved_set(basename, wait=4.0, sleep=time.sleep):
     """Best-effort absolute path of a just-saved set, or '' if not located.
-    Ableton wraps a saved set as '<basename> Project/<basename>.als'."""
+    Ableton wraps a saved set as '<basename> Project/<basename>.als'. On
+    macOS a set outside the standard folders is looked up through Spotlight,
+    retried for up to `wait` seconds."""
     known = _SAVED_SET_PATHS.get(basename)
     if known and os.path.exists(known):
         return known
@@ -2549,6 +2559,35 @@ def _find_saved_set(basename):
             continue
         if m > best_mtime:
             best, best_mtime = cand, m
+    if best or IS_WINDOWS:
+        return best
+    # Live saves into its last-used folder, which is often none of the roots
+    # above, and into an existing project when that folder is one (no
+    # '<name> Project' wrapper then). Live logs nothing on a Save-As, so ask
+    # Spotlight for the file by name; the newest exact match wins. Spotlight
+    # drops a file for a moment while Live rewrites it, so retry briefly, and
+    # remember the answer so later saves of the same set do not depend on it.
+    want = "%s.als" % basename
+    waited = 0.0
+    while True:
+        hits = _mdfind_named(want)
+        if hits is None:          # Spotlight could not be asked: waiting is no use
+            break
+        for cand in hits:
+            if os.path.basename(cand) != want or "/.Trash/" in cand:
+                continue
+            try:
+                m = os.path.getmtime(cand)
+            except OSError:
+                continue
+            if m > best_mtime:
+                best, best_mtime = cand, m
+        if best or waited >= wait:
+            break
+        sleep(0.5)
+        waited += 0.5
+    if best:
+        _SAVED_SET_PATHS[basename] = best
     return best
 
 
@@ -2770,8 +2809,7 @@ def _live_prefs_cfg():
     if IS_WINDOWS:
         dirs = _win_pref_dirs()
     else:
-        dirs = sorted(glob.glob(os.path.join(_prefs_base(), "Live *")),
-                      key=plat.version_key)
+        dirs = _mac_pref_dirs()
     for d in reversed(dirs):
         cand = os.path.join(d, "Preferences.cfg")
         if os.path.isfile(cand):
@@ -2880,9 +2918,9 @@ def set_auto_warp_long_samples(ctx: Context, enabled: bool = False,
 @mcp.tool()
 def save_set(ctx: Context, name: str = "") -> str:
     """Save the current Live set to disk (there is no LOM save API — this drives
-    Live's save UI: via System Events on macOS, so Live must have Accessibility
-    permission; via Live's menu and the Windows Save dialog on Windows. A
-    Save-As briefly brings Live to the front).
+    Live's save UI: via System Events on macOS, so the app running Claude Code
+    needs Accessibility permission; via Live's menu and the Windows Save dialog
+    on Windows. A Save-As briefly brings Live to the front).
 
     name: leave empty to save a TITLED set in place (File > Save Live Set; a
       no-op if clean). For an UNTITLED set you MUST pass a name (an empty call
@@ -3284,12 +3322,14 @@ def _confirm_replace_sheet():
 
 
 def _mdfind_named(basename):
+    """Spotlight hits for a file name: a list (empty when nothing matched),
+    or None when Spotlight could not be asked at all."""
     try:
         out = subprocess.check_output(["/usr/bin/mdfind", "-name", basename],
                                       stderr=subprocess.DEVNULL, timeout=30)
         return out.decode("utf-8", "replace").splitlines()
     except Exception:
-        return []
+        return None
 
 
 def _live_window_handles():
@@ -3316,7 +3356,7 @@ def _render_candidates(basename, folder=None):
     exact file in the Save dialog's folder, else a shallow walk of the usual
     export folders (no Spotlight there)."""
     if not IS_WINDOWS:
-        return _mdfind_named(basename)
+        return _mdfind_named(basename) or []
     if folder:
         return [os.path.join(folder, n) for n in os.listdir(folder)] \
             if os.path.isdir(folder) else []
@@ -3753,7 +3793,8 @@ def render_audio(ctx: Context, name: str, start_bar: Optional[int] = None,
                  dither: str = "No Dither", timeout: float = 600.0) -> str:
     """Bounce the set's Main output to an audio file on disk (there is no LOM
     render API - this drives Live's Export Audio/Video dialog: via System
-    Events on macOS, so Live needs Accessibility permission; via UI Automation
+    Events on macOS, so the app running Claude Code needs Accessibility
+    permission; via UI Automation
     and the Windows Save dialog on Windows. It briefly focuses Live and switches
     it to the Arrangement view).
 
@@ -3809,7 +3850,7 @@ def _live_log_path():
     if IS_WINDOWS:
         dirs = _win_pref_dirs()
     else:
-        dirs = sorted(glob.glob(os.path.join(_prefs_base(), "Live *")))
+        dirs = _mac_pref_dirs()
     for d in reversed(dirs):
         cand = os.path.join(d, "Log.txt")
         if os.path.exists(cand):
@@ -4968,7 +5009,8 @@ def _serum_fx_resolve_path(title_fn, resolve_path):
         raise ValueError("Set is untitled - save it first via save_set_as, then retry.")
     path = (resolve_path or (lambda: _current_set_path(title) or _find_saved_set(title)))()
     if not path:
-        raise RuntimeError("Could not resolve the current set's .als path.")
+        raise RuntimeError("Could not resolve the current set's .als path "
+                           "(window title %r)." % title)
     return path
 
 

@@ -39,18 +39,19 @@ This plugin has **two halves** that both must be in place:
 
 ## Install the Remote Script
 
-The repo ships an installer per OS. Each copies the Remote Script into every installed Live's `MIDI Remote Scripts` folder and backs up any existing install (outside that folder - Live would try to import a backup).
+One command, the same on macOS and Windows. It copies the Remote Script into every installed Live's `MIDI Remote Scripts` folder and backs up a different existing install (outside that folder - Live would try to import a backup). Running it again changes nothing.
 
-- macOS - `install_remote_script.sh` also fixes ownership (Live silently skips root-owned script folders). It prompts for `sudo` (writes into the app bundle):
-  ```bash
-  bash "$CLAUDE_PLUGIN_ROOT/scripts/install_remote_script.sh"
-  ```
-- Windows - installs into `C:\ProgramData\Ableton\Live <edition>\Resources\MIDI Remote Scripts\AbletonMCP`:
-  ```bash
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$CLAUDE_PLUGIN_ROOT/scripts/install_remote_script.ps1"
-  ```
+```bash
+uv run --directory "$CLAUDE_PLUGIN_ROOT" ableton-mcp-max install --no-register
+```
 
-On success it prints the destination path.
+`--no-register` because the plugin already registers the server. On success it prints each destination path. On macOS it needs no password unless the Live app bundle is not writable by the user; if it reports a permission failure there, fall back to `bash "$CLAUDE_PLUGIN_ROOT/scripts/install_remote_script.sh"`, which prompts for `sudo`. On Windows a permission failure means it must be run from an Administrator terminal.
+
+Check the result at any time:
+
+```bash
+uv run --directory "$CLAUDE_PLUGIN_ROOT" ableton-mcp-max status
+```
 
 ## Enable the Control Surface (manual — user does this in Live)
 

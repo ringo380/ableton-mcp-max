@@ -44,9 +44,13 @@ def test_version_key_is_numeric():
         [r"X\Live Reports", r"X\Live 12.4.3", r"X\Live 12.4.6", r"X\Live 12.4.10"]
 
 
-def test_order_pref_dirs_mac_is_lexical():
-    dirs = ["/p/Live 12.4.10", "/p/Live 12.4.6"]
-    assert plat.order_pref_dirs(MAC, dirs) == sorted(dirs)
+def test_order_pref_dirs_mac_is_numeric_with_running_version_last():
+    """Live 12.4.16 on macOS, 2026-12-08: a string sort put 'Live 12.4.16'
+    before 'Live 12.4.7', so the log of an old version was read."""
+    dirs = ["/p/Live 12.4.7", "/p/Live 12.4.16", "/p/Live 12.4.2", "/p/Live 11.3.43"]
+    assert plat.order_pref_dirs(MAC, dirs)[-1] == "/p/Live 12.4.16"
+    assert plat.order_pref_dirs(MAC, dirs, "11.3.43")[-1] == "/p/Live 11.3.43"
+    assert plat.order_pref_dirs(MAC, dirs, "9.9.9")[-1] == "/p/Live 12.4.16"
 
 
 def test_order_pref_dirs_windows_running_version_last():

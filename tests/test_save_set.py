@@ -126,3 +126,73 @@ def test_live_window_title_falls_back_to_window_1(monkeypatch):
         return "SomeSet"
     monkeypatch.setattr(server, "_osa_get", _osa_get)
     assert server._live_window_title() == "SomeSet"
+
+
+def test_find_saved_set_falls_back_to_spotlight(monkeypatch, tmp_path):
+    """Live 12.4.16 on macOS, 2026-12-08: Save-As landed inside an existing
+    project in Live's last-used folder, so none of the standard roots held it
+    and every Serum edit failed with 'Could not resolve the current set'."""
+    proj = tmp_path / "Somewhere" / "Old Project"
+    proj.mkdir(parents=True)
+    hit = proj / "mysong.als"
+    hit.write_text("x")
+    trash = tmp_path / ".Trash" / "mysong.als"
+    trash.parent.mkdir()
+    trash.write_text("x")
+    other = proj / "mysong.als.bak"
+    other.write_text("x")
+    monkeypatch.setattr(server, "_SAVED_SET_PATHS", {})
+    monkeypatch.setattr(server, "_save_search_roots", lambda: [str(tmp_path / "Music")])
+    asked = []
+
+    def fake_mdfind(name):
+        asked.append(name)
+        return [str(other), str(trash).replace("\\", "/"), str(hit)]
+    monkeypatch.setattr(server, "_mdfind_named", fake_mdfind)
+    assert server._find_saved_set("mysong") == str(hit)
+    assert asked == ["mysong.als"]
+    # remembered: a later lookup does not depend on Spotlight
+    monkeypatch.setattr(server, "_mdfind_named", lambda name: [])
+    assert server._find_saved_set("mysong", sleep=NOSLEEP) == str(hit)
+
+
+def test_find_saved_set_retries_while_spotlight_catches_up(monkeypatch, tmp_path):
+    hit = tmp_path / "Old Project" / "mysong.als"
+    hit.parent.mkdir()
+    hit.write_text("x")
+    monkeypatch.setattr(server, "_SAVED_SET_PATHS", {})
+    monkeypatch.setattr(server, "_save_search_roots", lambda: [])
+    answers = [[], [], [str(hit)]]
+    naps = []
+    monkeypatch.setattr(server, "_mdfind_named", lambda name: answers.pop(0))
+    assert server._find_saved_set("mysong", sleep=naps.append) == str(hit)
+    assert naps == [0.5, 0.5]
+
+
+def test_find_saved_set_does_not_wait_when_spotlight_cannot_be_asked(monkeypatch):
+    monkeypatch.setattr(server, "_SAVED_SET_PATHS", {})
+    monkeypatch.setattr(server, "_save_search_roots", lambda: [])
+    monkeypatch.setattr(server, "_mdfind_named", lambda name: None)
+    naps = []
+    assert server._find_saved_set("nothing", sleep=naps.append) == ""
+    assert naps == []
+
+
+def test_find_saved_set_gives_up_after_the_wait(monkeypatch):
+    monkeypatch.setattr(server, "_SAVED_SET_PATHS", {})
+    monkeypatch.setattr(server, "_save_search_roots", lambda: [])
+    monkeypatch.setattr(server, "_mdfind_named", lambda name: [])
+    naps = []
+    assert server._find_saved_set("nothing", wait=1.0, sleep=naps.append) == ""
+    assert naps == [0.5, 0.5]
+
+
+def test_find_saved_set_prefers_standard_roots_and_skips_spotlight(monkeypatch, tmp_path):
+    std = tmp_path / "Music" / "mysong Project"
+    std.mkdir(parents=True)
+    (std / "mysong.als").write_text("x")
+    monkeypatch.setattr(server, "_SAVED_SET_PATHS", {})
+    monkeypatch.setattr(server, "_save_search_roots", lambda: [str(tmp_path / "Music")])
+    monkeypatch.setattr(server, "_mdfind_named",
+                        lambda name: pytest.fail("Spotlight should not be asked"))
+    assert server._find_saved_set("mysong") == str(std / "mysong.als")

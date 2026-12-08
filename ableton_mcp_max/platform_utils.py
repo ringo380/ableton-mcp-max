@@ -73,11 +73,10 @@ def version_key(path):
 
 
 def order_pref_dirs(platform, dirs, running_version=None):
-    """Pref dirs, best LAST (callers walk them in reverse). macOS keeps its
-    historic lexical order. Windows sorts by version and, when the running
-    Live's 'x.y.z' is known, moves that exact dir to the end."""
-    if not is_windows(platform):
-        return sorted(dirs)
+    """Pref dirs, best LAST (callers walk them in reverse): sorted by version
+    and, when the running Live's 'x.y.z' is known, with that exact dir moved
+    to the end. A plain string sort puts 'Live 12.4.16' before 'Live 12.4.7',
+    which sent macOS to an old version's Log.txt."""
     out = sorted(dirs, key=version_key)
     if running_version:
         exact = [d for d in out
