@@ -819,6 +819,43 @@ def test_guard_returns_focus_only_when_live_took_it():
     assert w.should_return_focus(0, 111, live) is False     # nothing to return to
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="win_ui is Windows-only")
+def test_focus_plan_never_attaches_to_a_hung_window_or_restores_a_minimized_one():
+    from ableton_mcp_max import win_ui as w
+    assert w.focus_plan(True, False, False, False) == "full"
+    assert w.focus_plan(True, False, False, True) == "plain"    # Live is hung
+    assert w.focus_plan(True, False, True, False) == "plain"    # target is hung
+    assert w.focus_plan(True, True, False, False) == "skip"     # user minimized it
+    assert w.focus_plan(False, False, False, False) == "skip"   # window is gone
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="win_ui is Windows-only")
+def test_return_focus_skips_a_dead_window_and_reports_nothing():
+    from ableton_mcp_max import win_ui as w
+    assert w.return_focus(0) is None
+    assert w.return_focus(0x7FFFFFF0) is None    # not a window
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="win_ui is Windows-only")
+def test_guard_exit_reports_false_only_for_a_started_hand_back(monkeypatch):
+    from ableton_mcp_max import win_ui as w
+
+    def boom(*a, **k):
+        raise OSError("x")
+    g = w.KeyGuard({111})
+    g._prev_hwnd = 5
+    monkeypatch.setattr(w, "_window_pid", boom)          # fails before any attempt
+    g.__exit__(None, None, None)
+    assert g.focus_returned is None
+    g = w.KeyGuard({111})
+    g._prev_hwnd = 5
+    monkeypatch.setattr(w, "_window_pid", lambda h: 222)
+    monkeypatch.setattr(g, "_foreground_pid", lambda: 111)
+    monkeypatch.setattr(w, "return_focus", boom)         # fails mid-attempt
+    g.__exit__(None, None, None)
+    assert g.focus_returned is False
+
+
 def test_focus_result_is_reported(wired, monkeypatch):
     wired.sliders.update(_range_sliders(16.0, 32.0))
     g = _fake_guard(0)
