@@ -3458,11 +3458,17 @@ def _with_key_guard(res, guard):
     """Report the key guard: data.key_guard on a good result, a top-level
     key_guard on an error. {"installed": bool, "blocked": n, "passed": n};
     blocked > 0 means the user typed into Live while it rendered (and was
-    stopped); passed counts harmless presses let through once the export ran."""
+    stopped); passed counts harmless presses let through once the export ran.
+    focus_returned (Windows, only when Live was left in front of the window
+    the user started in): whether that window got the foreground back."""
     if guard.installed is None:
         return res
     report = {"installed": bool(guard.installed), "blocked": int(guard.blocked),
               "passed": int(getattr(guard, "passed", 0))}
+    # focus_returned: True/False when Live was left in front of the user's
+    # window and the guard tried to give focus back; absent otherwise.
+    if getattr(guard, "focus_returned", None) is not None:
+        report["focus_returned"] = bool(guard.focus_returned)
     if guard.blocked:
         logger.info("render_audio: key guard dropped %d key press(es) aimed at "
                     "Live during the render", guard.blocked)
