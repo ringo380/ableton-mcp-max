@@ -17,6 +17,9 @@ def _macos_flow_by_default(monkeypatch):
     monkeypatch.setattr(server, "IS_WINDOWS", False)
     monkeypatch.setattr(server, "_SAVE_WINDOW", "Save")
     monkeypatch.setattr(server, "_export_ui", server._ExportUI())
+    # No test asks the real Spotlight (or waits on it); the ones that care
+    # install their own answer.
+    monkeypatch.setattr(server, "_mdfind_named", lambda basename: None)
 
 
 @pytest.fixture

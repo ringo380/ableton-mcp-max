@@ -151,6 +151,40 @@ def test_find_saved_set_falls_back_to_spotlight(monkeypatch, tmp_path):
     monkeypatch.setattr(server, "_mdfind_named", fake_mdfind)
     assert server._find_saved_set("mysong") == str(hit)
     assert asked == ["mysong.als"]
+    # remembered: a later lookup does not depend on Spotlight
+    monkeypatch.setattr(server, "_mdfind_named", lambda name: [])
+    assert server._find_saved_set("mysong", sleep=NOSLEEP) == str(hit)
+
+
+def test_find_saved_set_retries_while_spotlight_catches_up(monkeypatch, tmp_path):
+    hit = tmp_path / "Old Project" / "mysong.als"
+    hit.parent.mkdir()
+    hit.write_text("x")
+    monkeypatch.setattr(server, "_SAVED_SET_PATHS", {})
+    monkeypatch.setattr(server, "_save_search_roots", lambda: [])
+    answers = [[], [], [str(hit)]]
+    naps = []
+    monkeypatch.setattr(server, "_mdfind_named", lambda name: answers.pop(0))
+    assert server._find_saved_set("mysong", sleep=naps.append) == str(hit)
+    assert naps == [0.5, 0.5]
+
+
+def test_find_saved_set_does_not_wait_when_spotlight_cannot_be_asked(monkeypatch):
+    monkeypatch.setattr(server, "_SAVED_SET_PATHS", {})
+    monkeypatch.setattr(server, "_save_search_roots", lambda: [])
+    monkeypatch.setattr(server, "_mdfind_named", lambda name: None)
+    naps = []
+    assert server._find_saved_set("nothing", sleep=naps.append) == ""
+    assert naps == []
+
+
+def test_find_saved_set_gives_up_after_the_wait(monkeypatch):
+    monkeypatch.setattr(server, "_SAVED_SET_PATHS", {})
+    monkeypatch.setattr(server, "_save_search_roots", lambda: [])
+    monkeypatch.setattr(server, "_mdfind_named", lambda name: [])
+    naps = []
+    assert server._find_saved_set("nothing", wait=1.0, sleep=naps.append) == ""
+    assert naps == [0.5, 0.5]
 
 
 def test_find_saved_set_prefers_standard_roots_and_skips_spotlight(monkeypatch, tmp_path):
