@@ -108,6 +108,13 @@ Insert, arrows and page keys, F-keys, Alt and the menu key, S (solo selected tra
 (deactivate clips), and any key pressed with Ctrl, Alt or Win held. Plain letters and digits
 pass. The result adds `passed`, the presses let through.
 
+When the render ends with Live in front of the window the user started in, the guard hands the
+foreground back to that window before it unhooks, so typing does not keep landing in Live with
+nothing guarding it. It leaves focus alone if the user was in Live to begin with or has already
+clicked somewhere else. The result adds `focus_returned` (true or false) when it tried. Checked
+on Live 12.4.6 (2026-12-08): a probe window in front, a 2-bar render took focus to Live, and the
+probe window was in front again afterwards with `focus_returned: true`.
+
 ## MIDI-aware instrument recommendation (2026-10-27, unreleased)
 `recommend_instrument` only parsed a typed intent (six roles) and ranked engines; it never read
 the notes and could not name a preset. **3 new `@mcp.tool()`s**, 191 -> 194 tools:

@@ -617,10 +617,78 @@ def keyguard_decision(msg, flags, foreground_pid, live_pids, vk=0,
     return vk in RISKY_VKS or modifier_down or msg == WM_SYSKEYDOWN
 
 
+def should_return_focus(prev_pid, fg_pid, live_pids):
+    """True when focus should go back to the window the user had before the
+    render: that window was not Live's, and Live is still in front. If the
+    user already clicked somewhere else, leave their choice alone. Pure."""
+    return bool(prev_pid) and prev_pid not in live_pids and fg_pid in live_pids
+
+
+user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+user32.IsWindow.argtypes = [wintypes.HWND]
+user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+user32.BringWindowToTop.argtypes = [wintypes.HWND]
+
+
+user32.IsHungAppWindow.argtypes = [wintypes.HWND]
+
+
+def focus_plan(target_ok, target_minimized, target_hung, fg_hung):
+    """What return_focus may do, from four facts about the two windows. Pure.
+    "skip": leave things alone (the target is gone, or the user minimized it
+    during the render). "plain": only ask for the foreground, because a hung
+    window on either side can block the caller inside AttachThreadInput.
+    "full": the plain request, then the attach route."""
+    if not target_ok or target_minimized:
+        return "skip"
+    if target_hung or fg_hung:
+        return "plain"
+    return "full"
+
+
+def return_focus(hwnd):
+    """Give the foreground back to `hwnd` without a synthetic keystroke (an
+    Alt tap would land in Live, which is in front). Plain request first, then
+    the AttachThreadInput route. True if `hwnd` is now foreground, False if
+    it could not be made so, None when there was nothing to do.
+
+    Never waits on another program: a window that stopped answering (Live
+    mid-crash, say) is not attached to, and a minimized target is left
+    minimized, since the user put it there."""
+    fg0 = user32.GetForegroundWindow()
+    plan = focus_plan(bool(hwnd) and bool(user32.IsWindow(hwnd)),
+                      bool(hwnd) and bool(user32.IsIconic(hwnd)),
+                      bool(hwnd) and bool(user32.IsHungAppWindow(hwnd)),
+                      bool(fg0) and bool(user32.IsHungAppWindow(fg0)))
+    if plan == "skip":
+        return None
+    user32.SetForegroundWindow(hwnd)
+    time.sleep(0.15)
+    fg = user32.GetForegroundWindow()
+    if fg == hwnd:
+        return True
+    # The user picked another window in the meantime: their choice stands.
+    if plan != "full" or fg != fg0:
+        return False
+    fg_tid = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+    me = kernel32.GetCurrentThreadId()
+    if fg_tid and fg_tid != me and user32.AttachThreadInput(me, fg_tid, True):
+        try:
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+        finally:
+            user32.AttachThreadInput(me, fg_tid, False)
+        time.sleep(0.15)
+    return user32.GetForegroundWindow() == hwnd
+
+
 class KeyGuard:
     """Context manager: while active, real key presses aimed at Live are
     dropped and counted in .blocked. .installed is False when the hook could
-    not be set (the render then runs unguarded; the caller reports it)."""
+    not be set (the render then runs unguarded; the caller reports it).
+    On exit it hands the foreground back to the window the user was in
+    before the render (.focus_returned; None when there was nothing to do),
+    so typing does not keep landing in Live, unguarded, after the render."""
 
     def __init__(self, live_pids):
         self.live_pids = frozenset(int(p) for p in live_pids if p)
@@ -628,6 +696,8 @@ class KeyGuard:
         self.passed = 0      # presses aimed at Live let through ("render" phase)
         self.phase = "dialog"
         self.installed = False
+        self.focus_returned = None
+        self._prev_hwnd = None
         self._thread = None
         self._tid = None
         self._ready = None
@@ -683,6 +753,7 @@ class KeyGuard:
 
     def __enter__(self):
         import threading
+        self._prev_hwnd = user32.GetForegroundWindow()
         self._ready = threading.Event()
         self._thread = threading.Thread(target=self._run, name="live-keyguard",
                                         daemon=True)
@@ -691,6 +762,18 @@ class KeyGuard:
         return self
 
     def __exit__(self, *exc):
+        # Return focus BEFORE unhooking, so the keys stay guarded until they
+        # go to the user's own window again.
+        tried = False
+        try:
+            prev = self._prev_hwnd
+            if prev and should_return_focus(_window_pid(prev), self._foreground_pid(),
+                                            self.live_pids):
+                tried = True
+                self.focus_returned = return_focus(prev)
+        except Exception:
+            # False only for a hand-back that was started and failed.
+            self.focus_returned = False if tried else None
         if self._thread and self._tid:
             user32.PostThreadMessageW(self._tid, WM_QUIT, 0, 0)
             self._thread.join(2.0)

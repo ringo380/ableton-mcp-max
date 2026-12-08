@@ -805,3 +805,61 @@ def test_keyguard_render_phase_drops_only_keys_that_act_on_live():
     assert w.keyguard_decision(D, w.LLKHF_INJECTED, 111, live, vk=0x1B, phase="render") is False
     assert w.keyguard_decision(0x0101, 0, 111, live, vk=0x1B, phase="render") is False
     assert w.keyguard_decision(D, 0, 222, live, vk=0x1B, phase="render") is False
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="win_ui is Windows-only")
+def test_guard_returns_focus_only_when_live_took_it():
+    """2026-11-06: after a render Live stayed in front, so typing kept landing
+    in Live (unguarded) until the user clicked their own window."""
+    from ableton_mcp_max import win_ui as w
+    live = {111}
+    assert w.should_return_focus(222, 111, live) is True    # terminal -> Live
+    assert w.should_return_focus(111, 111, live) is False   # user was in Live
+    assert w.should_return_focus(222, 333, live) is False   # user moved on
+    assert w.should_return_focus(0, 111, live) is False     # nothing to return to
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="win_ui is Windows-only")
+def test_focus_plan_never_attaches_to_a_hung_window_or_restores_a_minimized_one():
+    from ableton_mcp_max import win_ui as w
+    assert w.focus_plan(True, False, False, False) == "full"
+    assert w.focus_plan(True, False, False, True) == "plain"    # Live is hung
+    assert w.focus_plan(True, False, True, False) == "plain"    # target is hung
+    assert w.focus_plan(True, True, False, False) == "skip"     # user minimized it
+    assert w.focus_plan(False, False, False, False) == "skip"   # window is gone
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="win_ui is Windows-only")
+def test_return_focus_skips_a_dead_window_and_reports_nothing():
+    from ableton_mcp_max import win_ui as w
+    assert w.return_focus(0) is None
+    assert w.return_focus(0x7FFFFFF0) is None    # not a window
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="win_ui is Windows-only")
+def test_guard_exit_reports_false_only_for_a_started_hand_back(monkeypatch):
+    from ableton_mcp_max import win_ui as w
+
+    def boom(*a, **k):
+        raise OSError("x")
+    g = w.KeyGuard({111})
+    g._prev_hwnd = 5
+    monkeypatch.setattr(w, "_window_pid", boom)          # fails before any attempt
+    g.__exit__(None, None, None)
+    assert g.focus_returned is None
+    g = w.KeyGuard({111})
+    g._prev_hwnd = 5
+    monkeypatch.setattr(w, "_window_pid", lambda h: 222)
+    monkeypatch.setattr(g, "_foreground_pid", lambda: 111)
+    monkeypatch.setattr(w, "return_focus", boom)         # fails mid-attempt
+    g.__exit__(None, None, None)
+    assert g.focus_returned is False
+
+
+def test_focus_result_is_reported(wired, monkeypatch):
+    wired.sliders.update(_range_sliders(16.0, 32.0))
+    g = _fake_guard(0)
+    g.focus_returned = True
+    monkeypatch.setattr(server, "_render_key_guard", lambda pid: g)
+    out = json.loads(server.render_audio(None, "track", start_bar=5, end_bar=13))
+    assert out["data"]["key_guard"]["focus_returned"] is True
