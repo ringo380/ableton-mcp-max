@@ -73,8 +73,8 @@ the server reconnects - just retry once.
 
 Saving, exporting audio, restarting Live, arrangement automation, and the Serum and
 Ozone edits that reload the set work Live's own menus, because Live has no scripting
-command for them. On macOS the app that runs Claude Code (Terminal, iTerm, or the
-Claude app) needs Accessibility permission for that, under **System Settings →
+command for them. On macOS the app that runs Claude Code (for example,
+Terminal) needs Accessibility permission for that, under **System Settings →
 Privacy & Security → Accessibility**. The permission belongs to that app, not to
 Live. The Mac must be unlocked, and Live comes to the front for a few seconds.
 

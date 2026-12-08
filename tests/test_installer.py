@@ -169,45 +169,71 @@ def test_running_as_plugin():
     assert ins.running_as_plugin("/Users/me/git/ableton-mcp-max", {}) is False
 
 
-def _fake_claude(registered, rc_add=0):
+def _fake_claude(scopes=()):
+    """A claude stand-in holding a set of scopes the server is registered in."""
     calls = []
-    state = {"reg": registered}
+    state = {"scopes": set(scopes), "fail_add": False}
 
     def run(cmd, **k):
-        calls.append(cmd[1:])
-        if cmd[1:3] == ["mcp", "get"]:
-            return types.SimpleNamespace(returncode=0 if state["reg"] else 1, stdout="", stderr="")
-        if cmd[1:3] == ["mcp", "add"]:
-            state["reg"] = rc_add == 0
-            return types.SimpleNamespace(returncode=rc_add, stdout="", stderr="boom")
-        if cmd[1:3] == ["mcp", "remove"]:
-            state["reg"] = False
+        calls.append((cmd[1:], k.get("cwd")))
+        a = cmd[1:]
+        if a[:2] == ["mcp", "get"]:
+            return types.SimpleNamespace(returncode=0 if "user" in state["scopes"] else 1,
+                                         stdout="", stderr="")
+        if a[:2] == ["mcp", "add"]:
+            if state["fail_add"]:
+                return types.SimpleNamespace(returncode=1, stdout="", stderr="boom")
+            state["scopes"].add(a[a.index("--scope") + 1])
             return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        if a[:2] == ["mcp", "remove"]:
+            scope = a[a.index("-s") + 1]
+            had = scope in state["scopes"]
+            state["scopes"].discard(scope)
+            return types.SimpleNamespace(returncode=0 if had else 1, stdout="", stderr="")
         raise AssertionError(cmd)
-    return calls, dict(which=lambda n: "/bin/claude", run=run)
+    return calls, state, dict(which=lambda n: "/bin/claude", run=run)
 
 
-def test_register_is_idempotent_and_passes_the_repo_dir():
-    calls, kw = _fake_claude(False)
-    assert ins.register("/my repo", **kw) == "registered"
-    add = [c for c in calls if c[:2] == ["mcp", "add"]][0]
-    assert add == ["mcp", "add", "AbletonMCPMax", "--", "uv", "run", "--directory",
-                   "/my repo", "ableton-mcp-max"]
-    assert ins.register("/my repo", **kw) == "already"
-    assert len([c for c in calls if c[:2] == ["mcp", "add"]]) == 1
+def test_register_is_user_scope_idempotent_and_runs_from_home():
+    calls, state, kw = _fake_claude()
+    assert ins.register("/my repo", "/home/me", **kw) == "registered"
+    add = [c for c in calls if c[0][:2] == ["mcp", "add"]]
+    assert add == [(["mcp", "add", "--scope", "user", "AbletonMCPMax", "--", "uv", "run",
+                     "--directory", "/my repo", "ableton-mcp-max"], "/home/me")]
+    assert ins.register("/my repo", "/home/me", **kw) == "already"
+    assert len([c for c in calls if c[0][:2] == ["mcp", "add"]]) == 1
+    # every lookup ran from home, never from inside the repo
+    assert {cwd for a, cwd in calls if a[:2] == ["mcp", "get"]} == {"/home/me"}
 
 
-def test_register_and_unregister_without_claude_or_on_failure():
+def test_register_without_claude_or_on_failure():
     none = dict(which=lambda n: None, run=None)
-    assert ins.register("/r", **none) == "no_claude"
-    assert ins.unregister(**none) == "no_claude"
-    _, kw = _fake_claude(False, rc_add=1)
-    assert ins.register("/r", **kw).startswith("failed: boom")
-    _, kw = _fake_claude(False)
-    assert ins.unregister(**kw) == "absent"
-    _, kw = _fake_claude(True)
-    assert ins.unregister(**kw) == "removed"
-    assert ins.unregister(**kw) == "absent"
+    assert ins.register("/r", "/h", **none) == "no_claude"
+    assert ins.unregister("/r", "/h", **none) == "no_claude"
+    _, state, kw = _fake_claude()
+    state["fail_add"] = True
+    assert ins.register("/r", "/h", **kw).startswith("failed: boom")
+
+
+def test_unregister_removes_user_and_old_local_scope_never_project(tmp_path):
+    root = str(tmp_path)
+    calls, state, kw = _fake_claude({"user", "local", "project"})
+    assert ins.unregister(root, "/h", **kw) == "removed"
+    assert state["scopes"] == {"project"}
+    removes = [(a[a.index("-s") + 1], cwd) for a, cwd in calls]
+    assert removes == [("user", "/h"), ("local", root)]
+    assert ins.unregister(root, "/h", **kw) == "absent"
+    _, state, kw = _fake_claude({"local"})
+    assert ins.unregister(root, "/h", **kw) == "removed"
+
+
+class _CallNames(object):
+    """The fake's (args, cwd) log, seen as a list of args."""
+    def __init__(self, raw):
+        self.raw = raw
+
+    def args(self):
+        return [a for a, _cwd in self.raw]
 
 
 def _cli(tmp_path, monkeypatch, argv, platform=WIN, plugin=False):
@@ -218,7 +244,8 @@ def _cli(tmp_path, monkeypatch, argv, platform=WIN, plugin=False):
     monkeypatch.delenv("CLAUDE_PLUGIN_ROOT", raising=False)
     if plugin:
         monkeypatch.setenv("CLAUDE_PLUGIN_ROOT", str(repo))
-    calls, kw = _fake_claude(False)
+    calls, _state, kw = _fake_claude()
+    calls = _CallNames(calls)
     monkeypatch.setattr(ins.shutil, "which", kw["which"])
     monkeypatch.setattr(ins.subprocess, "run", kw["run"])
     monkeypatch.setattr(ins, "port_open", lambda *a, **k: False)
@@ -232,7 +259,8 @@ def test_cli_install_status_uninstall_round_trip(tmp_path, src, monkeypatch, cap
     out = capsys.readouterr().out
     assert rc == 0 and "installed" in out and "registered" in out
     assert "Restart Ableton Live" in out
-    assert ["mcp", "add"] == [c[:2] for c in calls if c[1] == "add"][0]
+    assert [a[:2] for a in calls.args() if a[1] == "add"] == [["mcp", "add"]]
+    assert {cwd for _a, cwd in calls.raw} == {str(home)}
 
     (home / ".ableton-mcp").mkdir()
     (home / ".ableton-mcp-rs-backups").mkdir()
@@ -257,13 +285,13 @@ def test_cli_install_as_plugin_never_registers(tmp_path, src, monkeypatch, capsy
     rc, calls, _ = _cli(tmp_path, monkeypatch, ["install", "--live", live],
                         platform=MAC, plugin=True)
     out = capsys.readouterr().out
-    assert rc == 0 and calls == [] and "plugin registers the server itself" in out
+    assert rc == 0 and calls.raw == [] and "plugin registers the server itself" in out
 
 
 def test_cli_install_with_no_live_fails_cleanly(tmp_path, src, monkeypatch, capsys):
     monkeypatch.setenv("ProgramData", str(tmp_path / "empty"))
     rc, calls, _ = _cli(tmp_path, monkeypatch, ["install"])
-    assert rc == 1 and "no Ableton Live" in capsys.readouterr().out and calls == []
+    assert rc == 1 and "no Ableton Live" in capsys.readouterr().out and calls.raw == []
 
 
 def test_entry_point_without_a_command_starts_the_server(monkeypatch):

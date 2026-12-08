@@ -25,8 +25,8 @@ Runs on macOS and Windows (Live 11 or 12). Needs [uv](https://docs.astral.sh/uv/
 The tools that drive Live's own windows (`save_set`, `save_set_as`, `render_audio`,
 `restart_live`, `set_arrangement_automation`, and the Serum and Ozone edits that
 reload the set) use System Events on macOS and Live's native menu, UI Automation and
-the stock Save dialog on Windows. On macOS the app that runs Claude Code (Terminal,
-iTerm, or the Claude app) needs Accessibility permission, under System Settings →
+the stock Save dialog on Windows. On macOS the app that runs Claude Code (for
+example, Terminal) needs Accessibility permission, under System Settings →
 Privacy & Security → Accessibility. The permission belongs to that app, not to Live.
 The Mac must be unlocked, and Live comes to the front for a few seconds. On Windows
 they briefly bring Live's Save dialog to the front to type a file name.

@@ -195,43 +195,47 @@ def port_open(port=LIVE_PORT, timeout=1.5):
 
 # ---- Claude Code registration -------------------------------------------------
 
-def _claude(args, which=None, run=None):
+def _claude(args, cwd, which=None, run=None):
+    """Run the claude command from `cwd`. Always the home folder, never this
+    repo: inside the repo the lookup matches the plugin's own .mcp.json (a
+    project-scope entry that only works inside the plugin runtime), which
+    would read as 'already registered' and could be edited by a remove."""
     exe = (which or shutil.which)("claude")
     if not exe:
         return None
-    return (run or subprocess.run)([exe] + args, capture_output=True, text=True)
+    return (run or subprocess.run)([exe] + args, capture_output=True, text=True, cwd=cwd)
 
 
-def is_registered(**kw):
-    r = _claude(["mcp", "get", SERVER_NAME], **kw)
+def is_registered(home, **kw):
+    r = _claude(["mcp", "get", SERVER_NAME], home, **kw)
     return None if r is None else r.returncode == 0
 
 
-def register(root, **kw):
-    """'registered' | 'already' | 'no_claude' | 'failed: ...'"""
-    state = is_registered(**kw)
+def register(root, home, **kw):
+    """Register at user scope, so the server is there whichever folder Claude
+    Code is started in. 'registered' | 'already' | 'no_claude' | 'failed: ...'"""
+    state = is_registered(home, **kw)
     if state is None:
         return "no_claude"
     if state:
         return "already"
-    r = _claude(["mcp", "add", SERVER_NAME, "--", "uv", "run", "--directory", root,
-                 "ableton-mcp-max"], **kw)
+    r = _claude(["mcp", "add", "--scope", "user", SERVER_NAME, "--", "uv", "run",
+                 "--directory", root, "ableton-mcp-max"], home, **kw)
     if r.returncode != 0:
         return "failed: %s" % (r.stderr or r.stdout).strip()[:200]
     return "registered"
 
 
-def unregister(**kw):
-    """'removed' | 'absent' | 'no_claude' | 'failed: ...'"""
-    state = is_registered(**kw)
-    if state is None:
+def unregister(root, home, **kw):
+    """Remove the user-scope entry, and a local-scope one an older setup
+    script may have left for this folder. Project scope (.mcp.json) is never
+    touched. 'removed' | 'absent' | 'no_claude'"""
+    user = _claude(["mcp", "remove", SERVER_NAME, "-s", "user"], home, **kw)
+    if user is None:
         return "no_claude"
-    if not state:
-        return "absent"
-    r = _claude(["mcp", "remove", SERVER_NAME], **kw)
-    if r.returncode != 0:
-        return "failed: %s" % (r.stderr or r.stdout).strip()[:200]
-    return "removed"
+    local = _claude(["mcp", "remove", SERVER_NAME, "-s", "local"],
+                    root if os.path.isdir(root) else home, **kw)
+    return "removed" if 0 in (user.returncode, local.returncode) else "absent"
 
 
 # ---- command line ---------------------------------------------------------------
@@ -274,11 +278,11 @@ def _cmd_install(args, platform, home, root):
         print("  skipped   the plugin registers the server itself"
               if not args.no_register else "  skipped   --no-register")
     else:
-        state = register(root)
+        state = register(root, home)
         if state == "no_claude":
             print("  skipped   the claude command is not on PATH. Register later with:")
-            print("            claude mcp add %s -- uv run --directory \"%s\" ableton-mcp-max"
-                  % (SERVER_NAME, root))
+            print("            claude mcp add --scope user %s -- uv run --directory \"%s\" "
+                  "ableton-mcp-max" % (SERVER_NAME, root))
         else:
             print("  %s" % state)
             if state.startswith("failed"):
@@ -316,11 +320,9 @@ def _cmd_uninstall(args, platform, home, root):
     elif running_as_plugin(root, os.environ):
         print("  skipped   installed as a plugin: remove it with /plugin uninstall")
     else:
-        state = unregister()
+        state = unregister(root, home)
         print("  %s" % ("skipped   the claude command is not on PATH"
                         if state == "no_claude" else state))
-        if state.startswith("failed"):
-            rc = 1
     print("Local data")
     removed = remove_dir_under_home(os.path.join(home, ".ableton-mcp"), home, ".ableton-mcp")
     print("  %-9s %s (catalog cache)" % ("removed" if removed else "absent",
@@ -334,8 +336,9 @@ def _cmd_uninstall(args, platform, home, root):
     print("")
     print("Not touched: your Live sets, rendered audio, presets and stems, and any")
     print("MCP Tap device you added to your User Library.")
-    print("Restart Ableton Live to unload the control surface. This folder can now")
-    print("be deleted: %s" % root)
+    print("Restart Ableton Live to unload the control surface.")
+    if not running_as_plugin(root, os.environ):
+        print("This folder can now be deleted: %s" % root)
     return rc
 
 
@@ -358,7 +361,7 @@ def _cmd_status(args, platform, home, root):
     if running_as_plugin(root, os.environ):
         print("  installed as a plugin")
     else:
-        state = is_registered()
+        state = is_registered(home)
         print("  %s" % {None: "the claude command is not on PATH",
                         True: "registered as %s" % SERVER_NAME,
                         False: "not registered"}[state])
