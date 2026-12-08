@@ -1,6 +1,6 @@
 # ableton-mcp-max — Progress
 
-## Install, uninstall and macOS Live 12.4.16 (2026-12-08, unreleased)
+## Install, uninstall and macOS Live 12.4.16 (2026-12-08, v0.37.0)
 `uv run ableton-mcp-max install | uninstall | status` (`ableton_mcp_max/installer.py`, entry
 point `cli.py`; no command still runs the server, and the commands never import it). Install
 copies the Remote Script into every Live found and registers the server with Claude Code;
