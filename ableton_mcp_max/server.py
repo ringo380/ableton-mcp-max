@@ -1904,7 +1904,7 @@ def apply_findings(
 # through the Apple 'quit' event and answer the unsaved-changes dialog by
 # keystroke. The LOM exposes no save-state or save API, so "dirty" is detected by
 # Live still being alive shortly after the quit (a clean quit is fast), and
-# "save" is the dialog's Return — an Untitled set has no path, so it then pops a
+# "save" is the dialog's Return - an Untitled set has no path, so it then pops a
 # Save-As dialog we can't fill (reported back, not guessed). The OS calls below
 # are seams so the orchestration is unit-testable without touching real apps.
 LIVE_PORT = 9877
@@ -1998,7 +1998,7 @@ def _osa(script):
 
 
 def _osa_async(script):
-    """Fire an AppleScript without waiting — for the 'quit' event, which BLOCKS
+    """Fire an AppleScript without waiting - for the 'quit' event, which BLOCKS
     until the save dialog (if any) is answered. Seam for tests."""
     _osa_unavailable()
     subprocess.Popen(["/usr/bin/osascript", "-e", script],
@@ -2168,7 +2168,7 @@ def _click_file_menu(item, proc=_LIVE_PROC):
 
 # Roots Ableton may drop a "<name> Project" folder into. The Save panel saves to
 # its LAST-USED location, which isn't introspectable, so we look here best-effort
-# to report the resolved path — but never fail the save if it's not found.
+# to report the resolved path - but never fail the save if it's not found.
 # --- Windows UI layer ------------------------------------------------------
 # Live 12 on Windows has a native Win32 menu bar, uses the stock Windows Save
 # dialog for Save As / export, and draws its own prompts (exposed through UI
@@ -2593,7 +2593,7 @@ def _find_saved_set(basename, wait=4.0, sleep=time.sleep):
 
 def _save_as_impl(name, sleep=time.sleep):
     """Save the current set under `name` via Live's Save-As panel (File menu).
-    Controls the NAME only — Ableton's panel saves to its last-used location and
+    Controls the NAME only - Ableton's panel saves to its last-used location and
     wraps the set in a '<name> Project' folder; arbitrary-directory navigation
     through the panel is not reliably scriptable. Returns a status dict; raises
     ValueError on a bad name / RuntimeError if no running Live is found."""
@@ -2616,7 +2616,7 @@ def _save_as_impl(name, sleep=time.sleep):
         result["error"] = ("Save-As panel did not appear (System Events may lack "
                             "Accessibility permission, or the screen is locked).")
         return result
-    # The name field is focused on open — replace its default, then Save (Return).
+    # The name field is focused on open - replace its default, then Save (Return).
     _osa('tell application "System Events" to keystroke "a" using {command down}')
     sleep(0.2)
     _keystroke(basename)
@@ -2632,7 +2632,7 @@ def _save_as_impl(name, sleep=time.sleep):
                 result["path"] = path
             return result
     result["saved"] = False
-    result["error"] = ("Save-As name entered but the title did not settle to %r — "
+    result["error"] = ("Save-As name entered but the title did not settle to %r - "
                        "Live may not have been frontmost; verify in Live." % basename)
     return result
 
@@ -2665,7 +2665,7 @@ def _save_set_impl(name="", sleep=time.sleep):
     if _live_window_count() > baseline:
         _live_press_escape()
         return {"app": app, "saved": False, "title": title,
-                "error": ("A save panel appeared on Save — the set looks untitled. "
+                "error": ("A save panel appeared on Save - the set looks untitled. "
                           "Use save_set(name=...) to give it a name.")}
     return {"app": app, "saved": True, "title": title}
 
@@ -2699,19 +2699,18 @@ def _restart_live_impl(save="discard", relaunch=True, wait_timeout=90.0,
     result["was_dirty"] = _pid_alive(pid)
 
     if result["was_dirty"]:
-        # Bring Live's dialog frontmost first — System Events keystrokes go to
+        # Bring Live's dialog frontmost first - System Events keystrokes go to
         # the frontmost app, so without this they'd miss the dialog entirely.
         _osa('tell application "%s" to activate' % name)
         sleep(0.4)
         if save == "save":
             # Return = Save (overwrites a set that already has a file). An
             # Untitled set instead pops a Save-As path panel this can't fill, so
-            # the quit is reported failed — name/save such a set by hand first,
+            # the quit is reported failed - name/save such a set by hand first,
             # or use save_set/save_set_as before restarting.
             _osa('tell application "System Events" to keystroke return')
         else:
-            # Cmd+D = Don't Save in Ableton's save dialog (NOT Cmd+Delete —
-            # Live's dialog is a custom AXDialog that ignores Cmd+Delete).
+            # Cmd+D = Don't Save in Ableton's save dialog (NOT Cmd+Delete - # Live's dialog is a custom AXDialog that ignores Cmd+Delete).
             _osa('tell application "System Events" to keystroke "d" using {command down}')
         result["dialog_answered"] = save
 
@@ -2746,9 +2745,8 @@ def restart_live(ctx: Context, save: str = "discard", relaunch: bool = True,
     it under data.startup_prompt. Use this for an automated Live bounce after
     a Remote Script change.
 
-    save: how to handle UNSAVED changes if Live prompts on quit —
-      'discard' (default; lose unsaved edits) or 'save' (overwrite; only works
-      for a set that already has a file — an Untitled set has no name and the
+    save: how to handle UNSAVED changes if Live prompts on quit - 'discard' (default; lose unsaved edits) or 'save' (overwrite; only works
+      for a set that already has a file - an Untitled set has no name and the
       quit is reported as failed, so save it first via save_set_as).
     relaunch: reopen Live after it quits (default True), then wait up to
       wait_timeout seconds for the control surface to rebind port 9877.
@@ -2757,7 +2755,7 @@ def restart_live(ctx: Context, save: str = "discard", relaunch: bool = True,
     NOTE: this only restarts ABLETON. A server.py change still needs a Claude
     Code restart (the MCP server can't restart its own process); a Remote-Script
     change is fully covered by reinstalling the script + this bounce. Discarding
-    unsaved work is irreversible — prefer the /ableton:restart command, which
+    unsaved work is irreversible - prefer the /ableton:restart command, which
     asks before discarding.
     """
     try:
@@ -2917,7 +2915,7 @@ def set_auto_warp_long_samples(ctx: Context, enabled: bool = False,
 
 @mcp.tool()
 def save_set(ctx: Context, name: str = "") -> str:
-    """Save the current Live set to disk (there is no LOM save API — this drives
+    """Save the current Live set to disk (there is no LOM save API - this drives
     Live's save UI: via System Events on macOS, so the app running Claude Code
     needs Accessibility permission; via Live's menu and the Windows Save dialog
     on Windows. A Save-As briefly brings Live to the front).
@@ -3896,7 +3894,7 @@ def _open_file(path):
 
 
 def _new_set_keystroke():
-    """Cmd+N — start a new (empty) Live set, closing the current one. Seam."""
+    """Cmd+N - start a new (empty) Live set, closing the current one. Seam."""
     _osa('tell application "System Events" to keystroke "n" using {command down}')
 
 
@@ -3975,7 +3973,7 @@ def _arr_auto_impl(ableton, lanes, reload, save_impl, reload_impl,
     on-disk .als; returns the result dict."""
     title = _live_window_title()
     if is_untitled_title(title):
-        raise ValueError("Set is untitled — save it first via save_set_as, then "
+        raise ValueError("Set is untitled - save it first via save_set_as, then "
                          "retry (arrangement automation patches the .als on disk).")
     # Resolve from Live's log (handles arbitrary dirs); fall back to a common-root
     # search for a set that was Save-As'd this session (no "Loading document" line).
@@ -4008,7 +4006,7 @@ def _arr_auto_impl(ableton, lanes, reload, save_impl, reload_impl,
             pidx = resolve_parameter_index(params, param)
             pinfo = params[pidx]
             if pinfo.get("is_quantized"):
-                raise ValueError("parameter %r is quantized — not supported in v1 "
+                raise ValueError("parameter %r is quantized - not supported in v1 "
                                  "(continuous params and macros only)" % param)
             vmin = pinfo.get("min")
             vmax = pinfo.get("max")
@@ -4124,9 +4122,9 @@ def set_arrangement_automation(
     """Write Arrangement-timeline automation (device-parameter / rack-macro
     breakpoint envelopes bound to song position) by patching the set's .als file
     and reloading Live in place. This is the ONLY way to author arrangement
-    automation — the LOM cannot (clip envelopes are session-only).
+    automation - the LOM cannot (clip envelopes are session-only).
 
-    The set MUST be saved to a real file first (an Untitled set errors — use
+    The set MUST be saved to a real file first (an Untitled set errors - use
     save_set_as). Live is briefly focused (System Events on macOS) for the in-place
     reload, and the open set is reloaded from disk (~5s); one MCP call right
     after may transiently fail and self-heal.
@@ -4146,8 +4144,7 @@ def set_arrangement_automation(
       patched envelope on disk only (reload Live yourself to see it).
 
     Targeting uses a VALUE PROBE: each param is briefly set to a unique sentinel,
-    the set is saved, and the matching value in the .als locates the parameter —
-    so it works for macros, native params, nested-in-rack params, and AU/VST
+    the set is saved, and the matching value in the .als locates the parameter - so it works for macros, native params, nested-in-rack params, and AU/VST
     plugins alike. Quantized (stepped) params are NOT supported in v1.
 
     Returns JSON {ok, data:{set_path, reloaded, lanes:[{track_index,
@@ -4468,7 +4465,7 @@ def _expose_plugin_impl(track_index, device_index, track_type, params, manual,
         raise ValueError("track_type must be regular, return, or master")
     title = (title_fn or _live_window_title)()
     if is_untitled_title(title):
-        raise ValueError("Set is untitled — save it first via save_set_as, then "
+        raise ValueError("Set is untitled - save it first via save_set_as, then "
                          "retry (exposure patches the .als on disk).")
 
     save_res = save_impl()
@@ -4547,7 +4544,7 @@ def expose_plugin_parameters(
     exposed params are reachable by the normal get_device_parameters /
     set_device_parameter (and automatable / arrangement-automatable).
 
-    The set MUST be saved to a real file first (an Untitled set errors — use
+    The set MUST be saved to a real file first (an Untitled set errors - use
     save_set_as). Live is briefly focused for the in-place reload (~5s); one MCP
     call right after may transiently fail and self-heal. Regular tracks only in v1
     (VST/AU instruments load on regular tracks).
@@ -4557,7 +4554,7 @@ def expose_plugin_parameters(
     - device_index: device on that track (0 = first). Must be the VST/AU plugin.
     - pack: param-map pack name under param_maps/ (default 'serum2'); its params
       (each a real plugin ParameterId + name) fill the Configure slots, capped at
-      the 128-slot pool — any overflow is dropped and reported.
+      the 128-slot pool - any overflow is dropped and reported.
     - track_type: 'regular' only in v1.
     - reload: reload the set in place when done (default True). False leaves the
       patched .als on disk (reload Live yourself to see the exposed params).
@@ -7548,14 +7545,14 @@ def set_nudge(
 def capture_midi(ctx: Context, destination: str = "auto") -> str:
     """
     Capture recently played MIDI material from audible tracks into a clip
-    (Live's "Capture MIDI"). Needs material to capture — check can_capture_midi
+    (Live's "Capture MIDI"). Needs material to capture - check can_capture_midi
     (via get_transport) first.
 
     Parameters:
     - destination: "auto" (Session or Arrangement depending on the visible view),
       "session", or "arrangement".
 
-    Note: confirm the captured clip via get_session_info / get_clip_info — the
+    Note: confirm the captured clip via get_session_info / get_clip_info - the
     returned dict can be stale (song-property-write lag). Raises a limitation
     error if capturing into Session would need a new scene that can't be created.
     """
@@ -7593,7 +7590,7 @@ def trigger_session_record(
 ) -> str:
     """
     Trigger a new Session recording (records into armed tracks' clip slots).
-    Arming/recording auto-starts playback — stop promptly in tests.
+    Arming/recording auto-starts playback - stop promptly in tests.
 
     Parameters:
     - record_length: optional fixed length in beats (> 0). Omit for an
@@ -8026,7 +8023,7 @@ def list_device_presets(ctx: Context, path: str, max_depth: int = 6,
 
     Use this to discover presets for a device/category without knowing their
     cryptic URIs, then load one with load_preset (pass a preset's `name` or its
-    `relative_path` — load_preset searches subfolders, so either works).
+    `relative_path` - load_preset searches subfolders, so either works).
 
     Parameters:
     - path: Browser path like 'instruments/Wavetable' or 'audio_effects/Reverb'
@@ -8035,7 +8032,7 @@ def list_device_presets(ctx: Context, path: str, max_depth: int = 6,
     - max_depth: How many levels of subfolders to descend (default 6).
     - limit: Max presets to return (default 100). Factory devices can expose
             hundreds; the result is truncated past this to stay within size
-            limits — narrow `path` to a subfolder or raise `limit` for more.
+            limits - narrow `path` to a subfolder or raise `limit` for more.
 
     Returns JSON {path, count, returned, truncated, presets:[{name,
     relative_path, uri}, ...]}. `count` is the full total; `presets` holds at
@@ -8085,7 +8082,7 @@ def load_preset(ctx: Context, track_index: int, path: str, name: str = None, tra
     Parameters:
     - track_index: The index of the track to load onto (ignored for master).
     - path: If `name` is given, the folder to search (e.g.
-            'instruments/Wavetable') — subfolders are searched recursively. If
+            'instruments/Wavetable') - subfolders are searched recursively. If
             `name` is omitted, the full path to a single preset (e.g.
             'instruments/Wavetable/Ambient & Evolving/Dark Swarm.adg').
     - name: Optional preset name OR relative_path (as shown by
@@ -8149,11 +8146,11 @@ def load_preset(ctx: Context, track_index: int, path: str, name: str = None, tra
 #
 # Index note: Live only sees a brand-new preset file after it re-indexes the
 # User Library (on launch / browser refresh). Once a filename is indexed,
-# overwriting it and reloading reads fresh — no re-index needed.
+# overwriting it and reloading reads fresh - no re-index needed.
 
 # Multi-version glob fallback: matches any installed Live bundle's Core Library.
 # hits[0] is alphabetical = Live 11 when both 11 and 12 are installed (the safer
-# cross-version source — Live upgrades older preset schemas on load).
+# cross-version source - Live upgrades older preset schemas on load).
 _APP_CORE = plat.core_library_glob(sys.platform)
 _FACTORY_TABLE_CACHE = None
 
@@ -8331,7 +8328,7 @@ def _read_rack_template(template):
 
     Resolves `template` two ways:
       (a) an absolute path or glob to a factory rack (e.g. under Core Library/
-          Racks/...) — NOT Defaults/, so _read_default_adv does not apply;
+          Racks/...) - NOT Defaults/, so _read_default_adv does not apply;
       (b) a bare name of a rack already in the User Library (searched across all
           rack device-folders).
     Returns (xml, resolved_path). Raises FileNotFoundError if unresolved.
@@ -8393,7 +8390,7 @@ def _scan_factory_tables(limit=400):
 def list_wavetable_tables(ctx: Context) -> str:
     """
     List the factory Wavetable oscillator tables available by name, plus the
-    unison-mode legend — the inputs for create_wavetable_preset.
+    unison-mode legend - the inputs for create_wavetable_preset.
 
     The oscillator wavetable selection, unison mode, and unison voice count are
     NOT in Wavetable's automatable parameter list, so they can't be set with
@@ -8428,7 +8425,7 @@ def create_wavetable_preset(ctx: Context, name: str, table1: str,
     Generate a Wavetable preset (.adv) in the User Library and optionally load it.
 
     This is the ONLY way to set Wavetable's oscillator table selection, unison
-    mode, and unison voice count via MCP — those controls are absent from the
+    mode, and unison voice count via MCP - those controls are absent from the
     automatable parameter API. The preset is built by patching Live's factory
     default, so everything else stays at default and the automatable params
     (osc detune/pos, unison amount, filter, envelopes) remain tweakable
@@ -8439,7 +8436,7 @@ def create_wavetable_preset(ctx: Context, name: str, table1: str,
     - table1: factory wavetable for Osc 1 (see list_wavetable_tables, e.g.
             'Basic Shapes', 'Quad Saw', 'Logue Saw').
     - table2: factory wavetable for Osc 2 (defaults to table1).
-    - unison_mode: name or int 0..6 — None, Classic (supersaw), Shimmer, Noise,
+    - unison_mode: name or int 0..6 - None, Classic (supersaw), Shimmer, Noise,
             Phase Sync, Position Spread, Random Note. Default 'classic'.
     - voices: unison voice count 2..8 (default 7).
     - amount: unison amount 0.0..1.0 (default 0.85).
@@ -8448,7 +8445,7 @@ def create_wavetable_preset(ctx: Context, name: str, table1: str,
     - track_index: if given, attempt to load the new preset onto that track.
 
     Loading note: Live only sees a brand-new preset file after it re-indexes
-    the User Library (on launch, or a browser refresh) — so a first-time load
+    the User Library (on launch, or a browser refresh) - so a first-time load
     may report "written but not yet loadable". Once the name is indexed,
     re-running this tool overwrites the same file and loads fresh immediately.
 
@@ -8627,7 +8624,7 @@ def create_simpler_instrument(ctx: Context, name: str, sample_path: str,
     - name: preset name (becomes '<name>.adv' under User Library; no slashes).
     - sample_path: absolute path to a .wav or .aif/.aiff file. Other formats are
             rejected (their frame count can't be read, which would yield a
-            silent zero-length sample) — convert to WAV/AIFF first.
+            silent zero-length sample) - convert to WAV/AIFF first.
     - root_key: MIDI note the sample plays at unpitched (default 60 = C3).
     - track_index: if given, load the new preset onto that track.
 
@@ -9348,7 +9345,7 @@ def inspect_rack_preset(ctx: Context, template: str) -> str:
 
     Reads a rack by path (a factory rack under Core Library/Racks/...) or by
     name (a factory rack name, or a preset already in your User Library) and
-    returns its structure — the inputs you need for rename_rack_macros and
+    returns its structure - the inputs you need for rename_rack_macros and
     set_rack_zones. Reads only; nothing is written or loaded.
 
     Macros are reported 1-based (matching set_rack_macro); chains 0-based
@@ -9386,7 +9383,7 @@ def clone_rack(ctx: Context, template: str, name: str) -> str:
     Drums/Drum Rack).
 
     Parameters:
-    - template: source rack — a .adg path/glob, or a factory/User-Library name.
+    - template: source rack - a .adg path/glob, or a factory/User-Library name.
     - name: new preset name (becomes '<name>.adg'; no slashes or leading dot).
 
     Returns JSON {written, path, browser_path, summary:{...inspect shape...}}.
@@ -9435,7 +9432,7 @@ def rename_rack_macros(ctx: Context, name: str, macro_names: dict = None,
 
     Operates on a rack preset previously created by clone_rack (the working
     preset). Only the macros you list are changed; the rest keep their values.
-    Macro display names are NOT settable via the LOM — this preset edit is the
+    Macro display names are NOT settable via the LOM - this preset edit is the
     only MCP route. Macros are addressed 1-based (matching set_rack_macro).
 
     Parameters:
@@ -9471,7 +9468,7 @@ def set_rack_zones(ctx: Context, name: str, zones: list) -> str:
     Set chain key / velocity / chain-selector zones on a User Library rack.
 
     Operates in place on a rack created by clone_rack. Chain zones are not
-    settable via the LOM — this preset edit is the only MCP route. Chains are
+    settable via the LOM - this preset edit is the only MCP route. Chains are
     addressed 0-based (matching get_rack_chains). key and velocity are rejected
     for audio-effect / midi-effect racks (those chains only have a
     chain_selector zone).
@@ -9516,7 +9513,7 @@ def add_rack_macro_mappings(ctx: Context, name: str, mappings: list) -> str:
     """
     Map rack macros to device parameters on a User Library rack, in place.
 
-    Macro->parameter mappings are NOT settable via the LOM — this preset edit is
+    Macro->parameter mappings are NOT settable via the LOM - this preset edit is
     the only MCP route. Operates on a rack created by clone_rack (the working
     preset). Macros are addressed 1-based (matching set_rack_macro); chains
     0-based (matching get_rack_chains).
@@ -9527,7 +9524,7 @@ def add_rack_macro_mappings(ctx: Context, name: str, mappings: list) -> str:
     - parameter: the parameter's XML tag name within the device (e.g. "Gain",
             "Volume"). Use inspect-style trial or Live's device to find tag names;
             an invalid name returns an error listing the device's available tags.
-    - device address — either the flat single-level form:
+    - device address - either the flat single-level form:
         - chain: 0-based chain index.
         - device: 0-based device index within that chain.
       OR, to target a parameter inside a NESTED rack-in-rack, a "path" array of
@@ -9542,7 +9539,7 @@ def add_rack_macro_mappings(ctx: Context, name: str, mappings: list) -> str:
     - range (optional): {"min": <float>, "max": <float>} to make the macro sweep a
             SUB-range of the parameter instead of its full range. min/max are in
             the parameter's NATIVE units (the same units as get_device_parameters'
-            min/max/value — e.g. linear amplitude, Hz, dB), NOT 0..127. Setting
+            min/max/value - e.g. linear amplitude, Hz, dB), NOT 0..127. Setting
             min > max INVERTS the mapping (macro-up drives the param down). Omit
             for the default full-range mapping.
 
@@ -9706,7 +9703,7 @@ def delete_arrangement_clip(ctx: Context, track_index: int,
     Parameters:
     - track_index: Index of the track.
     - clip_index: Index into get_arrangement_clips' list (>= 0). Deleting
-      re-indexes the remaining clips — re-read after.
+      re-indexes the remaining clips - re-read after.
     """
     try:
         t_idx = coerce_index(track_index)
@@ -10270,7 +10267,7 @@ def clear_all_automation(
 # Live's observer API is push-based; this MCP is request/response. So the
 # Remote Script attaches a real Live listener whose callback buffers each
 # change, and these tools register/poll/unregister/list. Claude drains events
-# on demand via poll_changes — there is no server push.
+# on demand via poll_changes - there is no server push.
 
 @mcp.tool()
 def register_listener(
@@ -10291,11 +10288,11 @@ def register_listener(
     scope + property:
     - transport: is_playing, current_song_time, tempo, metronome, record_mode,
       session_record, loop  (current_song_time fires continuously during
-      playback — expect high event volume / dropped counts).
+      playback - expect high event volume / dropped counts).
     - mixer (needs track_index, optional track_type regular|return|master):
       volume, pan, mute, solo, arm  (arm is regular-track only).
     - clip: playing_status, name, notes, has_clip (need track_index + clip_index);
-      selected_scene (no selectors — observes the song view).
+      selected_scene (no selectors - observes the song view).
     - device: value (needs track_index, device_index, parameter name-or-index).
 
     Events are read on demand via poll_changes; nothing is pushed.

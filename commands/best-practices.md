@@ -1,5 +1,5 @@
 ---
-description: Cross-cutting tool-usage etiquette for the ableton MCP — restart protocol, write-lag, hot-swap, undo, MIDI extended API, connection triage.
+description: Cross-cutting tool-usage etiquette for the ableton MCP - restart protocol, write-lag, hot-swap, undo, MIDI extended API, connection triage.
 allowed-tools: ["Bash"]
 ---
 
@@ -16,7 +16,7 @@ Every tool returns a JSON string in one uniform shape:
 
 Check `ok` first; never string-sniff for "Error". A tool's docstring `Returns JSON {…}` describes the **`data`** payload (what's nested under `data` on success). Reads put their object under `data`; write tools put a short confirmation message or the affected fields under `data`. Errors are surfaced as `{"ok": false, "error": …}` rather than raised, so a failed call still returns a parseable string.
 
-Large readers (`get_browser_tree`, `get_browser_items_at_path`, `get_arrangement_clips`, `list_device_presets`) cap their lists with a `limit` (default 200) and report `count` / `returned` / `truncated` inside `data` — raise `limit` or narrow the path/category for more.
+Large readers (`get_browser_tree`, `get_browser_items_at_path`, `get_arrangement_clips`, `list_device_presets`) cap their lists with a `limit` (default 200) and report `count` / `returned` / `truncated` inside `data` - raise `limit` or narrow the path/category for more.
 
 ## Verify, don't trust the return value (write-lag)
 
@@ -28,7 +28,7 @@ Song-level property writes apply **asynchronously inside Live**, even within one
 
 ## MIDI notes: extended API only
 
-Use `add_notes_to_clip`, `replace_clip_notes`, `modify_clip_notes`, `remove_clip_notes`. **Never** legacy set_notes/remove_notes — they trigger a blocking modal in Live that stalls the Remote Script main thread and times out the socket ("No data received"), even though the edit may have applied. Edit notes in place by `note_id` (`modify_clip_notes`) rather than remove + re-add. `quantize_clip` is safe (no modal).
+Use `add_notes_to_clip`, `replace_clip_notes`, `modify_clip_notes`, `remove_clip_notes`. **Never** legacy set_notes/remove_notes - they trigger a blocking modal in Live that stalls the Remote Script main thread and times out the socket ("No data received"), even though the edit may have applied. Edit notes in place by `note_id` (`modify_clip_notes`) rather than remove + re-add. `quantize_clip` is safe (no modal).
 
 ## Groove & swing: two distinct paths
 
@@ -40,7 +40,7 @@ Three different things, do not confuse them:
 
 ## Loading devices HOT-SWAPS
 
-`load_instrument_or_effect` / `load_preset` / `load_drum_kit` REPLACE the existing instrument on a track — they don't append. For experiments, load onto an EMPTY regular track and `delete_device`/`delete_track` after; never onto a patch you care about.
+`load_instrument_or_effect` / `load_preset` / `load_drum_kit` REPLACE the existing instrument on a track - they don't append. For experiments, load onto an EMPTY regular track and `delete_device`/`delete_track` after; never onto a patch you care about.
 
 ## Device-tool asymmetry
 
@@ -48,11 +48,11 @@ Three different things, do not confuse them:
 
 ## Track-type differences
 
-Return / master / group tracks have **no `.arm`**; group tracks have no monitoring; only regular tracks expose input monitoring. Probe optional endpoints defensively — don't assume a field exists on every track type. No LOM call creates a group track (grouping is UI-only, ⌘G).
+Return / master / group tracks have **no `.arm`**; group tracks have no monitoring; only regular tracks expose input monitoring. Probe optional endpoints defensively - don't assume a field exists on every track type. No LOM call creates a group track (grouping is UI-only, ⌘G).
 
 ## Automation envelopes
 
-Reads are **sampled only** (`value_at_time`) — there's no breakpoint enumeration, and sampling a step's exact left edge returns the pre-step value (sample slightly inside). Writes: `insert_step` makes FLAT segments, `duration=0` is a no-op; the server auto-tiles value-only points into a staircase. No linear ramps exist in the LOM.
+Reads are **sampled only** (`value_at_time`) - there's no breakpoint enumeration, and sampling a step's exact left edge returns the pre-step value (sample slightly inside). Writes: `insert_step` makes FLAT segments, `duration=0` is a no-op; the server auto-tiles value-only points into a staircase. No linear ramps exist in the LOM.
 
 ## Re-read state every session
 
@@ -60,11 +60,11 @@ The open Live set changes between sessions. Always `get_session_info` + `get_tra
 
 ## Connection triage
 
-"Could not connect to Ableton" on the first call after a restart is usually just the reconnect race — retry once. If it persists:
+"Could not connect to Ableton" on the first call after a restart is usually just the reconnect race - retry once. If it persists:
 
 ```bash
 pgrep -fl "Ableton Live" || echo "Live not running"
-lsof -nP -iTCP:9877 -sTCP:LISTEN || echo "Nothing listening on 9877 — Control Surface not selected, or Live needs a restart"
+lsof -nP -iTCP:9877 -sTCP:LISTEN || echo "Nothing listening on 9877 - Control Surface not selected, or Live needs a restart"
 ```
 
 Remote Script load errors / command logs live in `~/Library/Preferences/Ableton/Live 1[12]*/Log.txt` (grep `AbletonMCP` / `Traceback`). Re-run `/ableton:setup` if the Remote Script half isn't loaded.

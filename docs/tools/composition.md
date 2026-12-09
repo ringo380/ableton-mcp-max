@@ -264,9 +264,9 @@ set_arrangement_automation(lanes: List[Dict[str, Any]], reload: bool = True)
 Write Arrangement-timeline automation (device-parameter / rack-macro
 breakpoint envelopes bound to song position) by patching the set's .als file
 and reloading Live in place. This is the ONLY way to author arrangement
-automation — the LOM cannot (clip envelopes are session-only).
+automation - the LOM cannot (clip envelopes are session-only).
 
-The set MUST be saved to a real file first (an Untitled set errors — use
+The set MUST be saved to a real file first (an Untitled set errors - use
 save_set_as). Live is briefly focused (System Events on macOS) for the in-place
 reload, and the open set is reloaded from disk (~5s); one MCP call right
 after may transiently fail and self-heal.
@@ -286,8 +286,7 @@ reload: reload the set in place when done (default True). False leaves the
   patched envelope on disk only (reload Live yourself to see it).
 
 Targeting uses a VALUE PROBE: each param is briefly set to a unique sentinel,
-the set is saved, and the matching value in the .als locates the parameter —
-so it works for macros, native params, nested-in-rack params, and AU/VST
+the set is saved, and the matching value in the .als locates the parameter - so it works for macros, native params, nested-in-rack params, and AU/VST
 plugins alike. Quantized (stepped) params are NOT supported in v1.
 
 Returns JSON {ok, data:{set_path, reloaded, lanes:[{track_index,

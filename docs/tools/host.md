@@ -32,9 +32,8 @@ the relaunch wait answers it with No (load the set as saved) and reports
 it under data.startup_prompt. Use this for an automated Live bounce after
 a Remote Script change.
 
-save: how to handle UNSAVED changes if Live prompts on quit —
-  'discard' (default; lose unsaved edits) or 'save' (overwrite; only works
-  for a set that already has a file — an Untitled set has no name and the
+save: how to handle UNSAVED changes if Live prompts on quit - 'discard' (default; lose unsaved edits) or 'save' (overwrite; only works
+  for a set that already has a file - an Untitled set has no name and the
   quit is reported as failed, so save it first via save_set_as).
 relaunch: reopen Live after it quits (default True), then wait up to
   wait_timeout seconds for the control surface to rebind port 9877.
@@ -43,7 +42,7 @@ Returns JSON {ok, data:{app, was_dirty, quit, relaunched, surface_up, ...}}.
 NOTE: this only restarts ABLETON. A server.py change still needs a Claude
 Code restart (the MCP server can't restart its own process); a Remote-Script
 change is fully covered by reinstalling the script + this bounce. Discarding
-unsaved work is irreversible — prefer the /ableton:restart command, which
+unsaved work is irreversible - prefer the /ableton:restart command, which
 asks before discarding.
 
 ## answer_live_prompt
@@ -74,7 +73,7 @@ dismissed?, error?}}. found:false means no prompt is open.
 save_set(name: str = '')
 ```
 
-Save the current Live set to disk (there is no LOM save API — this drives
+Save the current Live set to disk (there is no LOM save API - this drives
 Live's save UI: via System Events on macOS, so the app running Claude Code
 needs Accessibility permission; via Live's menu and the Windows Save dialog
 on Windows. A Save-As briefly brings Live to the front).

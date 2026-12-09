@@ -1,13 +1,34 @@
 # ableton-mcp-max
 
-A self-owned, extensible MCP server for Ableton Live, forked from
-[ahujasid/ableton-mcp](https://github.com/ahujasid/ableton-mcp) and extended
-toward broad Live Object Model coverage.
+Drive Ableton Live 11 and 12 from Claude Code, on macOS and Windows. An MCP
+server plus a Live Remote Script expose 195 tools: tracks, clips, MIDI notes,
+devices and racks, mixer and routing, automation, arrangement, scenes,
+transport, audio export, metering, set analysis, stem import, Serum 2 patch
+editing, Ozone mastering, and preset generation.
+
+Forked from [ahujasid/ableton-mcp](https://github.com/ahujasid/ableton-mcp)
+and extended toward broad Live Object Model coverage.
 
 **Documentation:** [ringo380.github.io/ableton-mcp-max](https://ringo380.github.io/ableton-mcp-max/) - landing page, install guide, and reference for all 195 tools.
 
 ## Install
 Runs on macOS and Windows (Live 11 or 12). Needs [uv](https://docs.astral.sh/uv/).
+
+### As a Claude Code plugin (recommended)
+
+In Claude Code:
+
+```
+/plugin marketplace add robworks-code/robworks-claude-code-plugins
+/plugin install ableton@robworks-claude-code-plugins
+/ableton:setup
+```
+
+`/ableton:setup` installs the Remote Script into Live and walks you through
+enabling the control surface. To remove everything later, run
+`/ableton:uninstall`, then `/plugin uninstall ableton@robworks-claude-code-plugins`.
+
+### From a clone
 
 1. From this folder, run:
 
@@ -57,10 +78,25 @@ the v0.7.0 master-only `MCP Audio Tap`.)
 
 - `/ableton:setup` - guided first-run setup: install the Remote Script, enable the Control Surface, verify the connection.
 - `/ableton:uninstall` - remove the Remote Script and the catalog cache before removing the plugin.
-- `/ableton:best-practices` - cross-cutting tool-usage etiquette (restart protocol, write-lag, MIDI extended API, connection triage).
+- `/ableton:restart` - quit and relaunch Live cleanly, asking before any unsaved work is discarded.
+- `/ableton:init-project` - scaffold a music project folder: brief, decisions log, sample inventory, plans.
+- `/ableton:produce` - produce a full track stage by stage, pausing at each stage for you to listen.
 - `/ableton:new-track` - best-practice workflow for establishing a new track via the MCP.
 - `/ableton:add-to-track` - guided sequence for adding devices or clips to an existing track.
 - `/ableton:analyze` - check the open set against best-practice rulesets and report findings by domain.
+- `/ableton:stems` - separate an audio file into stems and lay each onto its own Arrangement track.
+- `/ableton:best-practices` - cross-cutting tool-usage etiquette (restart protocol, write-lag, MIDI extended API, connection triage).
+- `/ableton:tool-index` - the full tool list, grouped by area.
+
+The plugin also ships skills for mixing, mastering, sound design, arrangement,
+MIDI composition, sample use and set analysis.
+
+## Tested with
+
+- macOS: Live 12.4.16 Suite, Serum 2.1.4.
+- Windows 11: Live 12.4.6 Suite, Ozone 12.
+- Built on Live 11; the Remote Script stays compatible with Live 11's Python.
+- Not yet tested: Serum 2.1.5, Ozone 11, and Ozone control on macOS at the current build.
 
 See `PROGRESS.md` for capability status.
 
@@ -70,12 +106,16 @@ The `separate_stems_to_arrangement` tool (and the `/ableton:stems` command) shel
 out to external command-line tools that are NOT bundled with the MCP server:
 
 - Demucs (source separation), on your PATH:
-  - `pip3 install --break-system-packages demucs`
-  - This installs the `demucs` CLI into your Homebrew Python and onto PATH.
-- librosa (tempo + key detection), in Homebrew Python:
-  - `pip3 install --break-system-packages librosa`
-  - macOS note: the analysis step runs under `/opt/homebrew/bin/python3`, so
-    librosa must be installed there (not `/usr/bin/python3`).
+  - macOS (Homebrew Python): `pip3 install --break-system-packages demucs`
+  - Windows: `pip install demucs`
+- librosa (tempo + key detection):
+  - macOS: `pip3 install --break-system-packages librosa`. The analysis step
+    runs under `/opt/homebrew/bin/python3`, so librosa must be installed there
+    (not `/usr/bin/python3`).
+  - Windows: `py -3 -m pip install librosa`. The analysis step runs under the
+    `py -3` launcher.
+  - To use a different interpreter on either platform, set
+    `ABLETON_MCP_ANALYSIS_PYTHON` to its full path.
 
 If `demucs` is missing, the tool returns a clear error. If librosa is missing,
 stem layout still runs but tempo / key detection is skipped.

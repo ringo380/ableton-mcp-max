@@ -45,7 +45,7 @@ _195 tools._
 
 - **`restart_live`** - Gracefully quit and relaunch Live (answers a crash-recovery prompt).
 - **`answer_live_prompt`** - Read, and optionally answer, a prompt Live has open (Windows only).
-- **`save_set`** - Save the current Live set to disk (there is no LOM save API — this drives
+- **`save_set`** - Save the current Live set to disk (there is no LOM save API - this drives
 - **`save_set_as`** - Save the current Live set under a new NAME (File > Save Live Set As). Use
 - **`set_auto_warp_long_samples`** - Turn Live's "Auto-Warp Long Samples" preference (Preferences >
 

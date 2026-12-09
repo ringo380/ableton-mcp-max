@@ -219,14 +219,14 @@ capture_midi(destination: str = 'auto')
 ```
 
 Capture recently played MIDI material from audible tracks into a clip
-(Live's "Capture MIDI"). Needs material to capture — check can_capture_midi
+(Live's "Capture MIDI"). Needs material to capture - check can_capture_midi
 (via get_transport) first.
 
 Parameters:
 - destination: "auto" (Session or Arrangement depending on the visible view),
   "session", or "arrangement".
 
-Note: confirm the captured clip via get_session_info / get_clip_info — the
+Note: confirm the captured clip via get_session_info / get_clip_info - the
 returned dict can be stale (song-property-write lag). Raises a limitation
 error if capturing into Session would need a new scene that can't be created.
 
@@ -237,7 +237,7 @@ trigger_session_record(record_length: Union[float, int, str, None] = None)
 ```
 
 Trigger a new Session recording (records into armed tracks' clip slots).
-Arming/recording auto-starts playback — stop promptly in tests.
+Arming/recording auto-starts playback - stop promptly in tests.
 
 Parameters:
 - record_length: optional fixed length in beats (> 0). Omit for an

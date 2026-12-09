@@ -68,7 +68,7 @@ from a committed param-map pack, then reloads the set in place. Afterward the
 exposed params are reachable by the normal get_device_parameters /
 set_device_parameter (and automatable / arrangement-automatable).
 
-The set MUST be saved to a real file first (an Untitled set errors — use
+The set MUST be saved to a real file first (an Untitled set errors - use
 save_set_as). Live is briefly focused for the in-place reload (~5s); one MCP
 call right after may transiently fail and self-heal. Regular tracks only in v1
 (VST/AU instruments load on regular tracks).
@@ -78,7 +78,7 @@ Parameters:
 - device_index: device on that track (0 = first). Must be the VST/AU plugin.
 - pack: param-map pack name under param_maps/ (default 'serum2'); its params
   (each a real plugin ParameterId + name) fill the Configure slots, capped at
-  the 128-slot pool — any overflow is dropped and reported.
+  the 128-slot pool - any overflow is dropped and reported.
 - track_type: 'regular' only in v1.
 - reload: reload the set in place when done (default True). False leaves the
   patched .als on disk (reload Live yourself to see the exposed params).
