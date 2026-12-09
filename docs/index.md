@@ -2,19 +2,19 @@
 layout: default
 title: Home
 nav_order: 1
-description: "Control Ableton Live 11 and 12 from Claude with 191 MCP tools."
+description: "Control Ableton Live 11 and 12 from Claude Code on macOS and Windows with 195 MCP tools."
 permalink: /
 ---
 
 <div class="hero" markdown="0">
   <div class="hero__eyebrow">Claude Code plugin · MCP server</div>
   <h1 class="hero__title">ableton-mcp-max</h1>
-  <p class="hero__tagline">Drive Ableton Live 11 and 12 straight from Claude. 195 tools spanning tracks,
-  clips, MIDI, devices, mixing, automation, arrangement, scenes, transport, composition, and full
-  preset generation - built on the Live Object Model with preset-XML backdoors for the
-  controls Live keeps hidden.</p>
+  <p class="hero__tagline">Drive Ableton Live 11 and 12 straight from Claude Code, on macOS and Windows. 195 tools spanning tracks,
+  clips, MIDI, devices, mixing, automation, arrangement, scenes, transport, composition, audio export,
+  set analysis, Serum 2 and Ozone control, and full preset generation - built on the Live Object Model
+  with preset-XML backdoors for the controls Live keeps hidden.</p>
   <div class="stats">
-    <div><div class="stats__num">191</div><div class="stats__label">Tools</div></div>
+    <div><div class="stats__num">195</div><div class="stats__label">Tools</div></div>
     <div><div class="stats__num">24</div><div class="stats__label">Categories</div></div>
     <div><div class="stats__num">Live 11 &amp; 12</div><div class="stats__label">Target</div></div>
     <div><div class="stats__num">Free non-commercial</div><div class="stats__label">License</div></div>
@@ -50,11 +50,13 @@ the next step does that for you.
 ```
 
 This installs the Live Remote Script, warms the server, and walks you through enabling the
-Control Surface. It expects [`uv`](https://docs.astral.sh/uv/) installed and Ableton Live 11 or 12.
+Control Surface. It expects [`uv`](https://docs.astral.sh/uv/) installed and Ableton Live 11 or 12,
+on macOS or Windows.
 
 ### 3. Enable the Control Surface in Live
 
-In Ableton: **Settings → Link, Tempo & MIDI → Control Surface → AbletonMCP**. Restart Live
+In Ableton: **Settings → Link, Tempo & MIDI → Control Surface → AbletonMCP** (Settings is
+under the Live menu on macOS, the Options menu on Windows). Restart Live
 if it was already open (Live only scans Remote Scripts at launch). Live is now listening on
 `localhost:9877`.
 
@@ -98,6 +100,12 @@ Restart Live afterwards, then remove the plugin with
 - **Arrangement** - cue points, the arrangement loop, and timeline clips.
 - **Transport** - tempo, groove, metronome, recording, punch, and the playhead.
 - **Presets** - generate Wavetable and Simpler presets and patch racks (macros, zones, mappings) through the preset-XML backdoor - reaching controls the LOM doesn't expose.
+- **Composition** - generate chord progressions, basslines, melodies and drum patterns, then humanize, swing, harmonize or arpeggiate them.
+- **Save & export** - save the set and render audio through Live's own Export dialog, with guards that keep a render from changing the set.
+- **Metering & analysis** - loudness, true peak and spectrum per track and on the master, and a best-practice report on the open set with fixes it can apply.
+- **Stems & samples** - separate audio into stems, place stem packs on the timeline, search samples, and fill drum racks.
+- **Serum 2 & Ozone** - edit Serum 2 oscillators, filters, envelopes, LFOs, macros, FX and mod routes, and set up an Ozone mastering chain.
+- **Catalog & recommendations** - a local index of your presets, plugins and samples, with instrument picks based on a MIDI part's own notes.
 
 [See the full tool reference →](./tools/){: .btn .btn-primary }
 
@@ -107,7 +115,7 @@ Restart Live afterwards, then remove the plugin with
 
 Two halves talk over `localhost:9877`:
 
-- A **FastMCP server** (Python, launched by Claude Code) exposes the 191 `@mcp.tool()` functions.
+- A **FastMCP server** (Python, launched by Claude Code) exposes the 195 `@mcp.tool()` functions.
 - A **Remote Script** running inside Live's own Python applies them against the Live Object Model.
 
 Values are resolved, normalized, and clamped on the server, so the Remote Script just applies

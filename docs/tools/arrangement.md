@@ -149,7 +149,7 @@ Delete a clip from a track's Arrangement timeline.
 Parameters:
 - track_index: Index of the track.
 - clip_index: Index into get_arrangement_clips' list (>= 0). Deleting
-  re-indexes the remaining clips — re-read after.
+  re-indexes the remaining clips - re-read after.
 
 ## move_arrangement_clip
 

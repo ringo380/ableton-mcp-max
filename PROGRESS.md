@@ -39,7 +39,7 @@ which `save_set` reports as "looks untitled". Not fixed; Save-As is the way out.
 Test hazard to remember: on macOS a Save-As lands wherever Live last saved. The test set went
 into a real project folder. Open or save a scratch project first, before any Save-As test.
 
-## Live prompts after a crash: answer_live_prompt (2026-11-02, unreleased)
+## Live prompts after a crash: answer_live_prompt (2026-11-02, v0.36.0)
 Live 12.4.16 on Windows can die inside `UIAutomationCore.dll` (0xc0000409) while `render_audio`
 drives the Export dialog (intermittent: seen twice, 2026-10-31 and 2026-11-02, with runs of
 six renders in a row that were fine; save the set before every render). The relaunch then sits
@@ -115,7 +115,7 @@ clicked somewhere else. The result adds `focus_returned` (true or false) when it
 on Live 12.4.6 (2026-12-08): a probe window in front, a 2-bar render took focus to Live, and the
 probe window was in front again afterwards with `focus_returned: true`.
 
-## MIDI-aware instrument recommendation (2026-10-27, unreleased)
+## MIDI-aware instrument recommendation (2026-10-27, v0.36.0)
 `recommend_instrument` only parsed a typed intent (six roles) and ranked engines; it never read
 the notes and could not name a preset. **3 new `@mcp.tool()`s**, 191 -> 194 tools:
 `recommend_track_instrument` reads a MIDI clip (session slot, or the arrangement clip as a
@@ -131,7 +131,7 @@ guess, sounds already in use (ranked down) and same-name audio doublings, and re
 Checked against a Suno 12-part MIDI pack: bass, kit, percussion, comped keys, chordal synth, a
 fast vocal line and a 35-note flute run all land on the right role.
 
-## Windows support - branch feat/windows-support (2026-10-03, unreleased)
+## Windows support (2026-10-03, v0.35.0)
 The plugin now runs against Live 12 on Windows 11. Tool count unchanged (187).
 
 **Why it failed on Windows:** (1) `.mcp.json` launched `hooks/scripts/launch-mcp.sh` - Windows can't
