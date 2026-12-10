@@ -1,6 +1,6 @@
 # ableton-mcp-max
 
-Drive Ableton Live 11 and 12 from Claude Code, on macOS and Windows. An MCP
+Drive Ableton Live 11 and 12 from Claude Code or Codex, on macOS and Windows. An MCP
 server plus a Live Remote Script expose 195 tools: tracks, clips, MIDI notes,
 devices and racks, mixer and routing, automation, arrangement, scenes,
 transport, audio export, metering, set analysis, stem import, Serum 2 patch
@@ -37,20 +37,36 @@ enabling the control surface. To remove everything later, run
    ```
 
    It copies the Remote Script into every Ableton Live it finds and registers the
-   MCP server with Claude Code. Running it again changes nothing.
+   MCP server with Claude Code and with Codex, whichever of the two is
+   installed. Running it again changes nothing.
 2. Restart Ableton Live; enable **AbletonMCP** under Settings → Link, Tempo & MIDI → Control Surface (Settings is under the Live menu on macOS, the Options menu on Windows).
-3. Restart Claude Code.
+3. Restart Claude Code or Codex.
 
 `uv run ableton-mcp-max status` shows what is installed and whether Live is answering.
 
 The tools that drive Live's own windows (`save_set`, `save_set_as`, `render_audio`,
 `restart_live`, `set_arrangement_automation`, and the Serum and Ozone edits that
 reload the set) use System Events on macOS and Live's native menu, UI Automation and
-the stock Save dialog on Windows. On macOS the app that runs Claude Code (for
-example, Terminal) needs Accessibility permission, under System Settings →
+the stock Save dialog on Windows. On macOS the app that runs Claude Code or Codex
+(for example, Terminal) needs Accessibility permission, under System Settings →
 Privacy & Security → Accessibility. The permission belongs to that app, not to Live.
 The Mac must be unlocked, and Live comes to the front for a few seconds. On Windows
 they briefly bring Live's Save dialog to the front to type a file name.
+
+### With Codex
+
+The server is a standard MCP server over stdio, so Codex runs it the same way
+Claude Code does. Install from a clone as above: `install` adds it to Codex
+with `codex mcp add AbletonMCPMax -- uv run --directory <this folder> ableton-mcp-max`.
+To add it by hand instead, run that command yourself.
+
+- All 195 tools work the same. The `/ableton:` commands and the bundled skills
+  are Claude Code features and are not available in Codex.
+- Codex asks before each tool call. To allow this server's tools without asking,
+  add `default_tools_approval_mode = "approve"` under `[mcp_servers.AbletonMCPMax]`
+  in `~/.codex/config.toml`.
+- Checked on macOS with Codex 0.146: install, a save, a Serum 2 edit with its
+  reload, a patch read, and uninstall.
 
 ## Uninstall
 
@@ -58,8 +74,8 @@ they briefly bring Live's Save dialog to the front to type a file name.
 uv run ableton-mcp-max uninstall
 ```
 
-This removes the Remote Script from every Live, the Claude Code registration, and
-the catalog cache in `~/.ableton-mcp`. It does not touch your Live sets, rendered
+This removes the Remote Script from every Live, the Claude Code and Codex
+registrations, and the catalog cache in `~/.ableton-mcp`. It does not touch your Live sets, rendered
 audio, presets or stems. Restart Live afterwards, then delete this folder. If the
 `AbletonMCP` control surface in Live belongs to a different project, it is left in
 place unless you pass `--force`. Backups of earlier Remote Scripts stay in
@@ -93,10 +109,10 @@ MIDI composition, sample use and set analysis.
 
 ## Tested with
 
-- macOS: Live 12.4.16 Suite, Serum 2.1.4.
+- macOS: Live 12.4.16 Suite, Serum 2.1.5 and 2.1.4, Claude Code and Codex.
 - Windows 11: Live 12.4.6 Suite, Ozone 12.
 - Built on Live 11; the Remote Script stays compatible with Live 11's Python.
-- Not yet tested: Serum 2.1.5, Ozone 11, and Ozone control on macOS at the current build.
+- Not yet tested: Ozone 11, and Ozone control on macOS at the current build.
 
 See `PROGRESS.md` for capability status.
 
