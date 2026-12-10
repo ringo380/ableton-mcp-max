@@ -65,6 +65,7 @@ def test_set_macro_value_goes_to_processor_name_to_controller():
     pu.set_macro_name(CAT, ctrl, 2, "CUTOFF")
     pu.set_macro_name(CAT, ctrl, 1, "NEW")
     assert ctrl["Macro2"] == {"name": "CUTOFF"}
+    assert list(ctrl) == ["Macro1", "Macro2", "SerumGUI"]   # Serum's sorted order
     assert ctrl["Macro1"] == {"name": "NEW"} and "SerumGUI" in ctrl
     with pytest.raises(ValueError):
         pu.set_macro_name(CAT, ctrl, 99, "X")
@@ -194,3 +195,16 @@ def test_set_wavetable_creates_wtosc_when_absent():
     t = {"Oscillator1": {"plainParams": {}}}
     pu.set_wavetable(CAT, t, 1, "S2 Tables/Default Shapes.wav")
     assert t["Oscillator1"]["WTOsc1"]["relativePathToWT"] == "S2 Tables/Default Shapes.wav"
+
+
+def test_macro_is_routed_reads_the_mod_matrix():
+    from ableton_mcp_max import serum_patch_catalog as spcat
+    cat = spcat.load_catalog()
+    src = cat["mod_sources"]
+    t = {"ModSlot0": {"source": [src["macro2"], 0]},
+         "ModSlot1": {"source": [16, 0], "auxSource": [src["macro4"], 0]}}
+    assert pu.macro_is_routed(cat, t, 1) is True       # macro2 = index 1
+    assert pu.macro_is_routed(cat, t, 3) is True       # aux source counts
+    assert pu.macro_is_routed(cat, t, 0) is False
+    with pytest.raises(ValueError):
+        pu.macro_is_routed(cat, t, 99)

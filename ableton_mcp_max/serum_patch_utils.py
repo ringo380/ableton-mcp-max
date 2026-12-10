@@ -67,8 +67,43 @@ def set_macro_name(catalog, ctrl_tree, index, name):
         raise ValueError("macro name must be a string")
     node = ctrl_tree.get(key)
     if not isinstance(node, dict):
-        node = ctrl_tree[key] = {}
+        node = {}
+        _put_sorted(ctrl_tree, key, node)
     node["name"] = name
+
+
+def macro_is_routed(catalog, tree, index):
+    """True if macro `index` (0-based) is a source in any ModSlot. Serum 2
+    keeps a macro's name only while the macro is assigned to something; the
+    name of an unassigned macro is dropped when the set loads (live-tested on
+    2.1.5). Assignments outside the mod matrix are not seen here."""
+    pc.node_key(catalog, "macro", index)
+    src_id = catalog.get("mod_sources", {}).get("macro%d" % (index + 1))
+    if src_id is None:
+        return False
+    for key, node in tree.items():
+        if not (key.startswith("ModSlot") and isinstance(node, dict)):
+            continue
+        for field in ("source", "auxSource"):
+            s = node.get(field)
+            if isinstance(s, list) and s and s[0] == src_id:
+                return True
+    return False
+
+
+def unrouted_name_warning(index):
+    return ("macro %d has no modulation route, and Serum keeps a macro name only "
+            "while the macro is assigned to something. Assign it (for example with "
+            "add_serum_mod_route) and set the name again." % index)
+
+
+def _put_sorted(d, key, value):
+    """Add a key to a Serum map keeping its keys in sorted order. Serum writes
+    its maps sorted, and a Macro<n> entry appended after the other keys is
+    ignored when Serum loads the state (live-tested on 2.1.5)."""
+    items = list(d.items()) + [(key, value)]
+    d.clear()
+    d.update(sorted(items, key=lambda kv: kv[0]))
 
 
 def summarize(catalog, tree, ctrl_tree=None):

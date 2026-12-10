@@ -94,3 +94,38 @@ def test_create_serum_patch_applies_sections(monkeypatch):
     assert "name" not in captured["tree"]["Macro0"]
     assert captured["tree"]["ModSlot0"]["destModuleTypeString"] == "VoiceFilter"
     assert out["data"]["applied"]["mod_routes"] == 1
+
+
+def _fake_mutate_with_tree(captured, tree):
+    def fake_mutate(track_index, device_index, mutate_fn, **kw):
+        cat = kw["catalog_loader"]()
+        mutate_fn(cat, tree)
+        if kw.get("controller_fn"):
+            kw["controller_fn"](cat, {})
+        return {"ok": True, "reloaded": True, "set_path": "/x.als"}
+    return fake_mutate
+
+
+def test_naming_an_unassigned_macro_warns(monkeypatch):
+    tree = {"Macro2": {"plainParams": {}}}
+    monkeypatch.setattr(server, "_serum_fx_mutate_impl", _fake_mutate_with_tree({}, tree))
+    monkeypatch.setattr(server, "get_ableton_connection", lambda: object())
+    out = json.loads(server.set_serum_macro(None, 1, 2, 30.0, name="CUTOFF"))
+    assert out["ok"] is True and "macro 2 has no modulation route" in out["data"]["warnings"][0]
+    out = json.loads(server.set_serum_macro(None, 1, 2, 30.0))
+    assert "warnings" not in out["data"]
+
+
+def test_create_serum_patch_route_in_same_spec_counts_as_assigned(monkeypatch):
+    tree = {"Macro0": {"plainParams": {}}, "Macro1": {"plainParams": {}}}
+    for n in range(64):
+        tree["ModSlot%d" % n] = {"plainParams": {}}
+    monkeypatch.setattr(server, "_serum_fx_mutate_impl", _fake_mutate_with_tree({}, tree))
+    monkeypatch.setattr(server, "get_ableton_connection", lambda: object())
+    spec = {"macros": [{"index": 0, "value": 10.0, "name": "ROUTED"},
+                       {"index": 1, "value": 10.0, "name": "LOOSE"}],
+            "mod_routes": [{"source": "macro1", "dest_module": "filter", "dest_index": 0,
+                            "dest_param": "Freq", "amount": 40.0}]}
+    out = json.loads(server.create_serum_patch(None, 1, spec))
+    assert out["ok"] is True
+    assert [w[:7] for w in out["data"]["warnings"]] == ["macro 1"]

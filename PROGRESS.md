@@ -1,5 +1,20 @@
 # ableton-mcp-max — Progress
 
+## Serum macro names (2026-12-10, #72)
+Three things, all live-tested on Serum 2.1.5 / Live 12.4.16 (Mac):
+1. Names live in the ControllerState (`Macro<n>: {"name": ...}`), not the ProcessorState.
+   `set_macro_name` writes there; `get_serum_patch` reads names from there
+   (`_serum_fx_read_impl(with_controller=True)`), falling back to the macro node (presets).
+2. cbor2 re-encodes Serum's 32-bit floats (0xfa) as 64-bit (0xfb). The ProcessorState tolerates
+   it; Serum DISCARDS a ControllerState written that way (all names gone). `serum_state_codec.dumps`
+   is our own encoder: float32 when exact. Byte-identical to Serum on 400 factory presets and all 12
+   Serum states in the Mac's sets. The ControllerState is rewritten only when a name is set.
+3. Serum keeps a name only while the macro is ASSIGNED (a mod route). Naming an unassigned macro is
+   dropped on load: both tools now return a `warnings` entry (`macro_is_routed` reads ModSlot
+   source/auxSource ids 25..32). A route in the same `create_serum_patch` spec counts.
+New Macro<n> keys are inserted in sorted order (Serum writes sorted maps); not proven necessary.
+Not the cause, ruled out: Serum 1 compatibility mode (`Global0.kParamS1Compatibility`).
+
 ## Codex (2026-12-10, v0.38.0)
 `install` / `uninstall` / `status` now cover Codex next to Claude Code, through Codex's own
 `codex mcp add|get|remove` (global `~/.codex/config.toml`). Codex's remove exits 0 when
@@ -16,7 +31,7 @@ for that run only with `-c mcp_servers.AbletonMCPMax.default_tools_approval_mode
 without it `codex exec` cancels every MCP call ("user cancelled MCP tool call").
 
 Serum 2.1.5 on the same Mac (v0.37.0 code): macro value and oscillator Octave each survived
-save + reload, FX read and plain save fine. A macro NAME does not survive the reload (#72).
+save + reload, FX read and plain save fine. A macro NAME did not survive the reload (#72, fixed below).
 
 ## Install, uninstall and macOS Live 12.4.16 (2026-12-08, v0.37.0)
 `uv run ableton-mcp-max install | uninstall | status` (`ableton_mcp_max/installer.py`, entry
@@ -412,7 +427,7 @@ active reconciliation), Macro0 value30, ModSlot0 source[26,0]->VoiceFilter kPara
 and recomputed numFrames=18432/sampleRate=44100/numChannels=1** (proves synthesized wavetable nodes are accepted).
 **Known limitation:** macro VALUE round-trips, but a custom macro NAME is not retained in the re-saved
 ProcessorState (Serum sources macro names from ControllerState, which we deliberately don't patch) - name effect
-on the live GUI unverified visually; functional value works.
+on the live GUI unverified visually; functional value works. [RESOLVED 2026-12-10, see "Serum macro names" at the top.]
 
 ## Local catalog - SHIPPED v0.26.0 (2026-06-29)
 Persistent local index of Serum presets, samples, grooves, and device presets with lexical
