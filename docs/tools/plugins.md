@@ -368,11 +368,13 @@ Parameters:
 - track_index: track holding the Serum 2 instance.
 - macro: macro index (0-7).
 - value: macro value 0-100.
-- name: optional macro label.
+- name: optional macro label. Serum keeps a name only on a macro that is
+  assigned to something (see add_serum_mod_route); for an unassigned macro
+  the name is dropped on reload and a warning is returned.
 - device_index: which VST/AU plugin device on the track (0 = first plugin).
 - reload: reload the set after patching (default True).
 
-Returns JSON {ok, data:{reloaded, set_path}}.
+Returns JSON {ok, data:{reloaded, set_path, warnings?}}.
 
 ## set_serum_wavetable
 
@@ -488,6 +490,8 @@ spec sections (all optional; absent = untouched):
   oscillators: [{index, mode?, params?}]   filters:   [{index, params}]
   envelopes:   [{index, params}]           lfos:      [{index, params}]
   macros:      [{index, value, name?}]     wavetables:[{index, table}]
+    (a name sticks only on a macro that is assigned, for example by a
+    mod_routes entry in the same spec; otherwise a warning is returned)
   mod_routes:  [{source, dest_module, dest_index, dest_param, amount}]
   fx:          [{rack, slot, kparam, value}]   (Serum FX setters)
 Params are native, range-validated. Applies everything to one decoded tree then
@@ -499,5 +503,5 @@ Parameters:
 - device_index: which VST/AU plugin device on the track (0 = first plugin).
 - reload: reload the set after patching (default True).
 
-Returns JSON {ok, data:{reloaded, set_path, applied}}.
+Returns JSON {ok, data:{reloaded, set_path, applied, warnings?}}.
 

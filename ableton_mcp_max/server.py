@@ -5013,7 +5013,8 @@ def _serum_fx_resolve_path(title_fn, resolve_path):
 
 def _serum_fx_read_impl(track_index, device_index, *, save_impl,
                         read_als=als.read_als, find_track_span=als.find_track_span,
-                        resolve_path=None, title_fn=None, project_fn=None):
+                        resolve_path=None, title_fn=None, project_fn=None,
+                        with_controller=False):
     """Read-only Serum 2 FX listing. Saves the set, decodes the device's
     ProcessorState from disk, and returns the FX list (no reload).
 
@@ -5034,7 +5035,13 @@ def _serum_fx_read_impl(track_index, device_index, *, save_impl,
     if project_fn is None:
         return {"ok": True, "set_path": path, "fx": _sfx.list_fx(tree)}
     payload = {"ok": True, "set_path": path}
-    payload.update(project_fn(tree))
+    if with_controller:
+        cs, ce = spans["controller"]
+        cblob = _ssc.from_hex(xml[cs:ce])
+        ctrl = _ssc.decode(cblob).tree if cblob[:8] == b"XferJson" else {}
+        payload.update(project_fn(tree, ctrl))
+    else:
+        payload.update(project_fn(tree))
     return payload
 
 
@@ -5043,10 +5050,13 @@ def _serum_fx_mutate_impl(track_index, device_index, mutate_fn, *, reload,
                           read_als=als.read_als, write_als=als.write_als,
                           find_track_span=als.find_track_span,
                           resolve_path=None, title_fn=None,
-                          catalog_loader=_sfxcat.load_catalog):
-    """Apply mutate_fn(catalog, tree) to the ProcessorState blob only, re-encode,
-    splice it back, write, and optionally reload. ControllerState is left
-    untouched (incompatible FX schema). Returns {ok, reloaded, set_path}."""
+                          catalog_loader=_sfxcat.load_catalog,
+                          controller_fn=None):
+    """Apply mutate_fn(catalog, tree) to the ProcessorState blob, re-encode,
+    splice it back, write, and optionally reload. The ControllerState is
+    re-encoded only when controller_fn(catalog, ctrl_tree) is given (macro
+    names live there); otherwise its bytes are left as they are.
+    Returns {ok, reloaded, set_path}."""
     save_res = save_impl()
     if not save_res.get("saved"):
         return {"ok": False, "reloaded": False,
@@ -5065,7 +5075,23 @@ def _serum_fx_mutate_impl(track_index, device_index, mutate_fn, *, reload,
     st = _ssc.decode(_ssc.from_hex(xml[s:e]))
     mutate_fn(catalog, st.tree)
     new_hex = _ssc.to_hex(_ssc.encode(st, st.tree))
-    xml = xml[:s] + new_hex + xml[e:]
+    ctrl_hex = None
+    if controller_fn is not None:
+        cs, ce = spans["controller"]
+        cblob = _ssc.from_hex(xml[cs:ce])
+        if cblob[:8] != b"XferJson":
+            return {"ok": False, "reloaded": False, "set_path": path,
+                    "error": "Serum's ControllerState is not in the expected format; "
+                             "nothing was written"}
+        cst = _ssc.decode(cblob)
+        controller_fn(catalog, cst.tree)
+        ctrl_hex = _ssc.to_hex(_ssc.encode(cst, cst.tree))
+    if ctrl_hex is not None:
+        if not e <= cs:
+            raise ValueError("ControllerState precedes ProcessorState")
+        xml = xml[:s] + new_hex + xml[e:cs] + ctrl_hex + xml[ce:]
+    else:
+        xml = xml[:s] + new_hex + xml[e:]
     write_als(path, xml)
     reloaded = False
     if reload:
@@ -5293,7 +5319,8 @@ def get_serum_patch(ctx: Context, track_index: int, device_index: int = 0) -> st
         result = _serum_fx_read_impl(
             track_index, device_index,
             save_impl=lambda: _save_set_impl(name=""),
-            project_fn=lambda tree: _spu.summarize(_spcat.load_catalog(), tree))
+            project_fn=lambda tree, ctrl: _spu.summarize(_spcat.load_catalog(), tree, ctrl),
+            with_controller=True)
         if not result.get("ok"):
             return _err(result.get("error", "get_serum_patch failed"))
         return _ok(result)
@@ -5469,22 +5496,34 @@ def set_serum_macro(ctx: Context, track_index: int, macro: int, value: float,
     - track_index: track holding the Serum 2 instance.
     - macro: macro index (0-7).
     - value: macro value 0-100.
-    - name: optional macro label.
+    - name: optional macro label. Serum keeps a name only on a macro that is
+      assigned to something (see add_serum_mod_route); for an unassigned macro
+      the name is dropped on reload and a warning is returned.
     - device_index: which VST/AU plugin device on the track (0 = first plugin).
     - reload: reload the set after patching (default True).
 
-    Returns JSON {ok, data:{reloaded, set_path}}."""
+    Returns JSON {ok, data:{reloaded, set_path, warnings?}}."""
     try:
         get_ableton_connection()
+        warnings = []
+
         def mutate_fn(catalog, tree):
-            _spu.set_macro(catalog, tree, macro, value, name=name)
+            _spu.set_macro(catalog, tree, macro, value)
+            if name and not _spu.macro_is_routed(catalog, tree, macro):
+                warnings.append(_spu.unrouted_name_warning(macro))
+
+        def controller_fn(catalog, ctrl):
+            _spu.set_macro_name(catalog, ctrl, macro, name)
         result = _serum_fx_mutate_impl(
             track_index, device_index, mutate_fn, reload=reload,
             catalog_loader=_spcat.load_catalog,
+            controller_fn=controller_fn if name is not None else None,
             save_impl=lambda: _save_set_impl(name=""),
             reload_impl=lambda p, n: _reload_set(p, n))
         if not result.get("ok"):
             return _err(result.get("error", "set_serum_macro failed"))
+        if warnings:
+            result["warnings"] = warnings
         return _ok(result)
     except (ValueError, RuntimeError, FileNotFoundError) as e:
         return _err(str(e))
@@ -5624,6 +5663,8 @@ def create_serum_patch(ctx: Context, track_index: int, spec: dict,
       oscillators: [{index, mode?, params?}]   filters:   [{index, params}]
       envelopes:   [{index, params}]           lfos:      [{index, params}]
       macros:      [{index, value, name?}]     wavetables:[{index, table}]
+        (a name sticks only on a macro that is assigned, for example by a
+        mod_routes entry in the same spec; otherwise a warning is returned)
       mod_routes:  [{source, dest_module, dest_index, dest_param, amount}]
       fx:          [{rack, slot, kparam, value}]   (Serum FX setters)
     Params are native, range-validated. Applies everything to one decoded tree then
@@ -5635,7 +5676,7 @@ def create_serum_patch(ctx: Context, track_index: int, spec: dict,
     - device_index: which VST/AU plugin device on the track (0 = first plugin).
     - reload: reload the set after patching (default True).
 
-    Returns JSON {ok, data:{reloaded, set_path, applied}}."""
+    Returns JSON {ok, data:{reloaded, set_path, applied, warnings?}}."""
     try:
         get_ableton_connection()
         applied = {"oscillators": 0, "filters": 0, "envelopes": 0, "lfos": 0,
@@ -5652,7 +5693,7 @@ def create_serum_patch(ctx: Context, track_index: int, spec: dict,
                     _spu.set_module_params(catalog, tree, mtype, m["index"], m.get("params", {}))
                     applied[key] += 1
             for mc in spec.get("macros", []):
-                _spu.set_macro(catalog, tree, mc["index"], mc["value"], name=mc.get("name"))
+                _spu.set_macro(catalog, tree, mc["index"], mc["value"])
                 applied["macros"] += 1
             for w in spec.get("wavetables", []):
                 _spu.set_wavetable(catalog, tree, w["index"], w["table"])
@@ -5666,14 +5707,27 @@ def create_serum_patch(ctx: Context, track_index: int, spec: dict,
                 for f in spec["fx"]:
                     _sfx.set_fx_param(fxcat, tree, f["rack"], f["slot"], f["kparam"], f["value"])
                     applied["fx"] += 1
+            for mc in named:
+                if mc["name"] and not _spu.macro_is_routed(catalog, tree, mc["index"]):
+                    warnings.append(_spu.unrouted_name_warning(mc["index"]))
+
+        named = [mc for mc in spec.get("macros", []) if mc.get("name") is not None]
+        warnings = []
+
+        def controller_fn(catalog, ctrl):
+            for mc in named:
+                _spu.set_macro_name(catalog, ctrl, mc["index"], mc["name"])
         result = _serum_fx_mutate_impl(
             track_index, device_index, mutate_fn, reload=reload,
             catalog_loader=_spcat.load_catalog,
+            controller_fn=controller_fn if named else None,
             save_impl=lambda: _save_set_impl(name=""),
             reload_impl=lambda p, n: _reload_set(p, n))
         if not result.get("ok"):
             return _err(result.get("error", "create_serum_patch failed"))
         result["applied"] = applied
+        if warnings:
+            result["warnings"] = warnings
         return _ok(result)
     except (ValueError, RuntimeError, FileNotFoundError) as e:
         return _err(str(e))
