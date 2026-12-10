@@ -57,11 +57,25 @@ def test_set_oscillator_mode_unknown_raises():
     with pytest.raises(ValueError):
         pu.set_oscillator_mode(CAT, t, 0, "bogus")
 
-def test_set_macro_value_and_name():
+def test_set_macro_value_goes_to_processor_name_to_controller():
     t = _tree()
-    pu.set_macro(CAT, t, 0, 25.0, name="CUTOFF")
+    pu.set_macro(CAT, t, 0, 25.0)
     assert t["Macro0"]["plainParams"]["kParamValue"] == 25.0
-    assert t["Macro0"]["name"] == "CUTOFF"
+    ctrl = {"Macro1": {"name": "OLD"}, "SerumGUI": {}}
+    pu.set_macro_name(CAT, ctrl, 2, "CUTOFF")
+    pu.set_macro_name(CAT, ctrl, 1, "NEW")
+    assert ctrl["Macro2"] == {"name": "CUTOFF"}
+    assert ctrl["Macro1"] == {"name": "NEW"} and "SerumGUI" in ctrl
+    with pytest.raises(ValueError):
+        pu.set_macro_name(CAT, ctrl, 99, "X")
+    with pytest.raises(ValueError):
+        pu.set_macro_name(CAT, ctrl, 0, 5)
+
+
+def test_summarize_takes_macro_names_from_the_controller():
+    s = pu.summarize(CAT, _tree(), {"Macro0": {"name": "FROM CTRL"}})
+    mac0 = [m for m in s["macros"] if m["index"] == 0][0]
+    assert mac0["name"] == "FROM CTRL" and mac0["value"] == 56.0
 
 def test_set_macro_out_of_range_raises():
     with pytest.raises(ValueError):

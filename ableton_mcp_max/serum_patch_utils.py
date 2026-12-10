@@ -47,18 +47,35 @@ def set_oscillator_mode(catalog, tree, index, mode):
         node["plainParams"]["kParamType"] = value
 
 
-def set_macro(catalog, tree, index, value, name=None):
+def set_macro(catalog, tree, index, value):
+    """Macro value, in the ProcessorState tree. The label is not stored here:
+    see set_macro_name."""
     key = pc.node_key(catalog, "macro", index)
     val = float(value)
     if val < 0.0 or val > 100.0:
         raise ValueError("macro value %s out of range [0, 100]" % val)
     node = _node(tree, key, create=True)
     node["plainParams"]["kParamValue"] = val
-    if name is not None:
-        node["name"] = name
 
 
-def summarize(catalog, tree):
+def set_macro_name(catalog, ctrl_tree, index, name):
+    """Macro label, in the ControllerState tree (`Macro<n>: {"name": ...}`),
+    which is where Serum 2 keeps it in a saved set. A name written to the
+    ProcessorState is dropped when Serum loads the set (#72)."""
+    key = pc.node_key(catalog, "macro", index)
+    if not isinstance(name, str):
+        raise ValueError("macro name must be a string")
+    node = ctrl_tree.get(key)
+    if not isinstance(node, dict):
+        node = ctrl_tree[key] = {}
+    node["name"] = name
+
+
+def summarize(catalog, tree, ctrl_tree=None):
+    """Per-module view of a ProcessorState tree. Macro names come from the
+    ControllerState tree when given (where a saved set keeps them), else from
+    the macro node itself (where a .SerumPreset keeps them)."""
+    ctrl_tree = ctrl_tree if isinstance(ctrl_tree, dict) else {}
     out = {"oscillators": [], "filters": [], "envelopes": [], "lfos": [], "macros": []}
     plural = {"oscillator": "oscillators", "filter": "filters",
               "envelope": "envelopes", "lfo": "lfos"}
@@ -81,7 +98,9 @@ def summarize(catalog, tree):
             continue
         pp = node.get("plainParams", {})
         pp = pp if isinstance(pp, dict) else {}
-        out["macros"].append({"index": n, "name": node.get("name", ""),
+        cnode = ctrl_tree.get("Macro%d" % n)
+        name = cnode.get("name") if isinstance(cnode, dict) else None
+        out["macros"].append({"index": n, "name": name or node.get("name", ""),
                               "value": pp.get("kParamValue")})
     return out
 
