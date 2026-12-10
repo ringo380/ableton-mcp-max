@@ -1,6 +1,6 @@
 """Install, uninstall and status for the two halves outside this package: the
 Remote Script inside each Ableton Live, and the MCP server registration in
-Claude Code.
+Claude Code and in Codex (each only when its command is installed).
 
 Pure stdlib and free of any server import, so `ableton-mcp-max install` runs
 without starting the server. Every function takes its paths as arguments; only
@@ -238,6 +238,47 @@ def unregister(root, home, **kw):
     return "removed" if 0 in (user.returncode, local.returncode) else "absent"
 
 
+# ---- Codex registration ---------------------------------------------------------
+
+def _codex(args, cwd, which=None, run=None):
+    exe = (which or shutil.which)("codex")
+    if not exe:
+        return None
+    return (run or subprocess.run)([exe] + args, capture_output=True, text=True, cwd=cwd)
+
+
+def codex_is_registered(home, **kw):
+    r = _codex(["mcp", "get", SERVER_NAME], home, **kw)
+    return None if r is None else r.returncode == 0
+
+
+def codex_register(root, home, **kw):
+    """Add the server to Codex's global config (~/.codex/config.toml).
+    'registered' | 'already' | 'no_codex' | 'failed: ...'"""
+    state = codex_is_registered(home, **kw)
+    if state is None:
+        return "no_codex"
+    if state:
+        return "already"
+    r = _codex(["mcp", "add", SERVER_NAME, "--", "uv", "run", "--directory", root,
+                "ableton-mcp-max"], home, **kw)
+    if r.returncode != 0:
+        return "failed: %s" % (r.stderr or r.stdout).strip()[:200]
+    return "registered"
+
+
+def codex_unregister(home, **kw):
+    """'removed' | 'absent' | 'no_codex'. Codex's remove succeeds even when
+    there is nothing to remove, so ask first."""
+    state = codex_is_registered(home, **kw)
+    if state is None:
+        return "no_codex"
+    if not state:
+        return "absent"
+    _codex(["mcp", "remove", SERVER_NAME], home, **kw)
+    return "removed" if codex_is_registered(home, **kw) is False else "failed: still listed"
+
+
 # ---- command line ---------------------------------------------------------------
 
 COMMANDS = ("install", "uninstall", "status")
@@ -287,12 +328,25 @@ def _cmd_install(args, platform, home, root):
             print("  %s" % state)
             if state.startswith("failed"):
                 rc = 1
+    print("Codex")
+    if args.no_register:
+        print("  skipped   --no-register")
+    elif running_as_plugin(root, os.environ):
+        print("  skipped   a plugin copy moves on every update; register Codex from a clone")
+    else:
+        state = codex_register(root, home)
+        if state == "no_codex":
+            print("  skipped   the codex command is not on PATH")
+        else:
+            print("  %s" % state)
+            if state.startswith("failed"):
+                rc = 1
     print("")
     print("Next:")
     print("  1. Restart Ableton Live.")
     print("  2. In Live's Settings, Link, Tempo & MIDI tab, set a Control Surface")
     print("     to AbletonMCP. Leave Input and Output as None.")
-    print("  3. Restart Claude Code.")
+    print("  3. Restart Claude Code or Codex.")
     return rc
 
 
@@ -323,6 +377,15 @@ def _cmd_uninstall(args, platform, home, root):
         state = unregister(root, home)
         print("  %s" % ("skipped   the claude command is not on PATH"
                         if state == "no_claude" else state))
+    print("Codex")
+    if args.no_register:
+        print("  skipped   --no-register")
+    else:
+        state = codex_unregister(home)
+        print("  %s" % ("skipped   the codex command is not on PATH"
+                        if state == "no_codex" else state))
+        if state.startswith("failed"):
+            rc = 1
     print("Local data")
     removed = remove_dir_under_home(os.path.join(home, ".ableton-mcp"), home, ".ableton-mcp")
     print("  %-9s %s (catalog cache)" % ("removed" if removed else "absent",
@@ -365,6 +428,11 @@ def _cmd_status(args, platform, home, root):
         print("  %s" % {None: "the claude command is not on PATH",
                         True: "registered as %s" % SERVER_NAME,
                         False: "not registered"}[state])
+    print("Codex")
+    state = codex_is_registered(home)
+    print("  %s" % {None: "the codex command is not on PATH",
+                    True: "registered as %s" % SERVER_NAME,
+                    False: "not registered"}[state])
     return 0
 
 
@@ -372,7 +440,8 @@ def cli(argv, platform=None, home=None, root=None):
     p = argparse.ArgumentParser(
         prog="ableton-mcp-max",
         description="With no command, runs the MCP server. The commands below set "
-                    "up or remove the Live Remote Script and the Claude Code registration.")
+                    "up or remove the Live Remote Script and the Claude Code and Codex "
+                    "registrations.")
     sub = p.add_subparsers(dest="command", required=True)
     for name, text in (("install", "install the Remote Script and register the server"),
                        ("uninstall", "remove the Remote Script, registration and cache"),
@@ -382,7 +451,7 @@ def cli(argv, platform=None, home=None, root=None):
                        "(the .app on macOS, C:\\ProgramData\\Ableton\\Live ... on Windows)")
         if name != "status":
             s.add_argument("--no-register", action="store_true",
-                           help="leave the Claude Code registration as it is")
+                           help="leave the Claude Code and Codex registrations as they are")
         if name == "uninstall":
             s.add_argument("--force", action="store_true",
                            help="remove an AbletonMCP script even if it is another project's")

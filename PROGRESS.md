@@ -1,5 +1,23 @@
 # ableton-mcp-max — Progress
 
+## Codex (2026-12-10, v0.38.0)
+`install` / `uninstall` / `status` now cover Codex next to Claude Code, through Codex's own
+`codex mcp add|get|remove` (global `~/.codex/config.toml`). Codex's remove exits 0 when
+nothing is there, so the entry is looked up first. A Claude Code plugin copy does not
+register with Codex (its folder moves on every plugin update). Codex rewrites the whole
+config.toml on add/remove (key order, `120` -> `120.0`, an empty `args = []` dropped);
+parsed, nothing else changed.
+
+Checked on the Mac (Codex 0.146, Live 12.4.16, Serum 2.1.5) from the branch clone, run in
+Terminal: install registered both clients, status showed both, then `codex exec` found the
+scratch track, ran `save_set`, `set_serum_macro` (save + reload) and `get_serum_patch`
+(macro read back 77, as set), and uninstall removed both entries. Approvals were allowed
+for that run only with `-c mcp_servers.AbletonMCPMax.default_tools_approval_mode="approve"`;
+without it `codex exec` cancels every MCP call ("user cancelled MCP tool call").
+
+Serum 2.1.5 on the same Mac (v0.37.0 code): macro value and oscillator Octave each survived
+save + reload, FX read and plain save fine. A macro NAME does not survive the reload (#72).
+
 ## Install, uninstall and macOS Live 12.4.16 (2026-12-08, v0.37.0)
 `uv run ableton-mcp-max install | uninstall | status` (`ableton_mcp_max/installer.py`, entry
 point `cli.py`; no command still runs the server, and the commands never import it). Install

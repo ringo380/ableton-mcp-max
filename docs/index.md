@@ -2,7 +2,7 @@
 layout: default
 title: Home
 nav_order: 1
-description: "Control Ableton Live 11 and 12 from Claude Code on macOS and Windows with 195 MCP tools."
+description: "Control Ableton Live 11 and 12 from Claude Code or Codex on macOS and Windows with 195 MCP tools."
 permalink: /
 ---
 
@@ -71,11 +71,24 @@ the server reconnects - just retry once.
 > `uv run ableton-mcp-max install` in it, enable the Control Surface, then restart
 > Claude Code.
 
+### Using Codex
+
+The server is a standard MCP server over stdio, so Codex can run it too. Install from a
+clone as above: `uv run ableton-mcp-max install` also registers it with Codex when the
+`codex` command is installed (it runs `codex mcp add AbletonMCPMax -- uv run --directory
+<clone> ableton-mcp-max`). Restart Codex afterwards.
+
+- All tools work the same. The `/ableton:` commands and the bundled skills are Claude
+  Code features.
+- Codex asks before each tool call. To allow this server's tools without asking, add
+  `default_tools_approval_mode = "approve"` under `[mcp_servers.AbletonMCPMax]` in
+  `~/.codex/config.toml`.
+
 ### macOS permission
 
 Saving, exporting audio, restarting Live, arrangement automation, and the Serum and
 Ozone edits that reload the set work Live's own menus, because Live has no scripting
-command for them. On macOS the app that runs Claude Code (for example,
+command for them. On macOS the app that runs Claude Code or Codex (for example,
 Terminal) needs Accessibility permission for that, under **System Settings →
 Privacy & Security → Accessibility**. The permission belongs to that app, not to
 Live. The Mac must be unlocked, and Live comes to the front for a few seconds.
@@ -83,8 +96,8 @@ Live. The Mac must be unlocked, and Live comes to the front for a few seconds.
 ### Uninstall
 
 Run `/ableton:uninstall` (or `uv run ableton-mcp-max uninstall` in a manual install).
-It removes the Remote Script from every Live, the Claude Code registration, and the
-catalog cache. Your Live sets, rendered audio, presets and stems are not touched.
+It removes the Remote Script from every Live, the Claude Code and Codex registrations,
+and the catalog cache. Your Live sets, rendered audio, presets and stems are not touched.
 Restart Live afterwards, then remove the plugin with
 `/plugin uninstall ableton@robworks-claude-code-plugins`.
 

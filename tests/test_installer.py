@@ -236,8 +236,54 @@ class _CallNames(object):
         return [a for a, _cwd in self.raw]
 
 
-def _cli(tmp_path, monkeypatch, argv, platform=WIN, plugin=False):
-    """Run the CLI against a temp home, temp Live and a fake claude."""
+def _fake_codex(registered=False):
+    """A codex stand-in: get / add / remove on one server entry."""
+    calls = []
+    state = {"on": registered}
+
+    def run(cmd, **k):
+        calls.append((cmd[1:], k.get("cwd")))
+        a = cmd[1:]
+        ok = types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        if a[:2] == ["mcp", "get"]:
+            return types.SimpleNamespace(returncode=0 if state["on"] else 1,
+                                         stdout="", stderr="")
+        if a[:2] == ["mcp", "add"]:
+            state["on"] = True
+            return ok
+        if a[:2] == ["mcp", "remove"]:
+            state["on"] = False
+            return ok              # Codex exits 0 even when nothing was there
+        raise AssertionError(cmd)
+    return calls, state, run
+
+
+def test_codex_register_is_idempotent_and_runs_from_home():
+    calls, state, run = _fake_codex()
+    kw = dict(which=lambda n: "/bin/codex", run=run)
+    assert ins.codex_register("/my repo", "/home/me", **kw) == "registered"
+    assert ins.codex_register("/my repo", "/home/me", **kw) == "already"
+    adds = [c for c in calls if c[0][:2] == ["mcp", "add"]]
+    assert adds == [(["mcp", "add", "AbletonMCPMax", "--", "uv", "run", "--directory",
+                      "/my repo", "ableton-mcp-max"], "/home/me")]
+    assert ins.codex_is_registered("/home/me", **kw) is True
+
+
+def test_codex_unregister_reports_absent_and_missing_codex():
+    calls, state, run = _fake_codex(registered=True)
+    kw = dict(which=lambda n: "/bin/codex", run=run)
+    assert ins.codex_unregister("/h", **kw) == "removed"
+    assert ins.codex_unregister("/h", **kw) == "absent"     # no second remove sent
+    assert len([c for c in calls if c[0][:2] == ["mcp", "remove"]]) == 1
+    none = dict(which=lambda n: None, run=None)
+    assert ins.codex_unregister("/h", **none) == "no_codex"
+    assert ins.codex_register("/r", "/h", **none) == "no_codex"
+    assert ins.codex_is_registered("/h", **none) is None
+
+
+def _cli(tmp_path, monkeypatch, argv, platform=WIN, plugin=False, codex=None):
+    """Run the CLI against a temp home, temp Live, a fake claude and, when
+    `codex` is a _fake_codex() run function, a fake codex."""
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     repo = tmp_path / "repo"
@@ -246,8 +292,18 @@ def _cli(tmp_path, monkeypatch, argv, platform=WIN, plugin=False):
         monkeypatch.setenv("CLAUDE_PLUGIN_ROOT", str(repo))
     calls, _state, kw = _fake_claude()
     calls = _CallNames(calls)
-    monkeypatch.setattr(ins.shutil, "which", kw["which"])
-    monkeypatch.setattr(ins.subprocess, "run", kw["run"])
+
+    def which(name):
+        if name == "codex":
+            return "/bin/codex" if codex else None
+        return kw["which"](name)
+
+    def run(cmd, **k):
+        if cmd[0] == "/bin/codex":
+            return codex(cmd, **k)
+        return kw["run"](cmd, **k)
+    monkeypatch.setattr(ins.shutil, "which", which)
+    monkeypatch.setattr(ins.subprocess, "run", run)
     monkeypatch.setattr(ins, "port_open", lambda *a, **k: False)
     rc = ins.cli(argv, platform=platform, home=str(home), root=str(repo))
     return rc, calls, home
@@ -278,6 +334,40 @@ def test_cli_install_status_uninstall_round_trip(tmp_path, src, monkeypatch, cap
     rc, _, _ = _cli(tmp_path, monkeypatch, ["uninstall", "--live", live, "--purge"])
     capsys.readouterr()
     assert rc == 0 and not (home / ".ableton-mcp-rs-backups").exists()
+
+
+def test_cli_registers_with_codex_too_and_removes_it(tmp_path, src, monkeypatch, capsys):
+    live = _live(tmp_path, MAC)
+    ccalls, cstate, crun = _fake_codex()
+    rc, _, _ = _cli(tmp_path, monkeypatch, ["install", "--live", live], platform=MAC, codex=crun)
+    out = capsys.readouterr().out
+    assert rc == 0 and cstate["on"] is True
+    assert out.split("Codex\n", 1)[1].startswith("  registered")
+    rc, _, _ = _cli(tmp_path, monkeypatch, ["status", "--live", live], platform=MAC, codex=crun)
+    assert "Codex\n  registered as AbletonMCPMax" in capsys.readouterr().out
+    rc, _, _ = _cli(tmp_path, monkeypatch, ["uninstall", "--live", live], platform=MAC, codex=crun)
+    out = capsys.readouterr().out
+    assert rc == 0 and cstate["on"] is False and "Codex\n  removed" in out
+
+
+def test_cli_without_codex_says_so_and_no_register_skips_it(tmp_path, src, monkeypatch, capsys):
+    live = _live(tmp_path, MAC)
+    rc, _, _ = _cli(tmp_path, monkeypatch, ["install", "--live", live], platform=MAC)
+    assert rc == 0 and "codex command is not on PATH" in capsys.readouterr().out
+    ccalls, cstate, crun = _fake_codex()
+    rc, _, _ = _cli(tmp_path, monkeypatch, ["install", "--live", live, "--no-register"],
+                    platform=MAC, codex=crun)
+    capsys.readouterr()
+    assert rc == 0 and ccalls == [] and cstate["on"] is False
+
+
+def test_cli_plugin_copy_does_not_register_codex(tmp_path, src, monkeypatch, capsys):
+    live = _live(tmp_path, MAC)
+    ccalls, cstate, crun = _fake_codex()
+    rc, _, _ = _cli(tmp_path, monkeypatch, ["install", "--live", live], platform=MAC,
+                    plugin=True, codex=crun)
+    out = capsys.readouterr().out
+    assert rc == 0 and cstate["on"] is False and "register Codex from a clone" in out
 
 
 def test_cli_install_as_plugin_never_registers(tmp_path, src, monkeypatch, capsys):
