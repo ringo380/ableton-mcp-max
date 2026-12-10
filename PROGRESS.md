@@ -1,6 +1,6 @@
 # ableton-mcp-max — Progress
 
-## Codex (2026-12-10, unreleased)
+## Codex (2026-12-10, v0.38.0)
 `install` / `uninstall` / `status` now cover Codex next to Claude Code, through Codex's own
 `codex mcp add|get|remove` (global `~/.codex/config.toml`). Codex's remove exits 0 when
 nothing is there, so the entry is looked up first. A Claude Code plugin copy does not
