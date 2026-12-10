@@ -1,6 +1,6 @@
 # ableton-mcp-max — Progress
 
-## Serum macro names (2026-12-10, #72)
+## Serum macro names (2026-12-10, #72, v0.38.1)
 Three things, all live-tested on Serum 2.1.5 / Live 12.4.16 (Mac):
 1. Names live in the ControllerState (`Macro<n>: {"name": ...}`), not the ProcessorState.
    `set_macro_name` writes there; `get_serum_patch` reads names from there

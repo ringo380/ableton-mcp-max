@@ -1,6 +1,6 @@
 {
   "name": "ableton",
-  "version": "0.38.0",
+  "version": "0.38.1",
   "description": "Drive Ableton Live 11 and 12 from Claude Code on macOS and Windows - tracks, clips, MIDI notes, devices, mixer, automation, arrangement, scenes, transport, audio export, set analysis, stem import, Serum 2 editing, Ozone mastering, and preset generation (Wavetable, Simpler, rack macros and zones, and macro->parameter mappings) over a bundled MCP server. Includes a guided /ableton:setup, a matching /ableton:uninstall, a /ableton:init-project bootstrap, best-practice workflow commands, and auto-loading production skills (mixing, mastering, sound design, arrangement, MIDI, samples, analysis).",
   "author": {
     "name": "Ryan Robson and Robworks Software LLC",
