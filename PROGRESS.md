@@ -1,6 +1,6 @@
 # ableton-mcp-max — Progress
 
-## Unreadable window title (2026-12-15)
+## Unreadable window title (2026-12-15, #75, v0.38.2)
 An empty window title used to be treated as an untitled set, so a host app without macOS
 Accessibility permission (Codex Desktop, a new terminal) got "Set is untitled (no file on disk)"
 for a saved set. Now `save_set` returns `title_unreadable` and the `.als` patch tools raise through
