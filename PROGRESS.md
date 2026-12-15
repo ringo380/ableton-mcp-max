@@ -1,5 +1,13 @@
 # ableton-mcp-max — Progress
 
+## Unreadable window title (2026-12-15)
+An empty window title used to be treated as an untitled set, so a host app without macOS
+Accessibility permission (Codex Desktop, a new terminal) got "Set is untitled (no file on disk)"
+for a saved set. Now `save_set` returns `title_unreadable` and the `.als` patch tools raise through
+`_require_titled`; the message names Accessibility when macOS refused the read (osascript error
+-1719 / -25211) and the locked screen otherwise. Live-tested on Live 12.4.17 (Mac): refused over
+plain ssh, normal save and `get_serum_patch` from Terminal.
+
 ## Serum macro names (2026-12-10, #72, v0.38.1)
 Three things, all live-tested on Serum 2.1.5 / Live 12.4.16 (Mac):
 1. Names live in the ControllerState (`Macro<n>: {"name": ...}`), not the ProcessorState.

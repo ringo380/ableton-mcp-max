@@ -42,6 +42,35 @@ def test_untitled_no_name_errors(monkeypatch):
     assert "untitled" in data["error"].lower()
 
 
+def test_unreadable_title_is_not_reported_as_untitled(monkeypatch):
+    # An empty title means the window could not be read; an untitled set is
+    # named "Untitled". Nothing is clicked in Live.
+    calls = _stub(monkeypatch, title="", panel=False)
+    data = server._save_set_impl(name="", sleep=NOSLEEP)
+    assert data["saved"] is False and data["title_unreadable"] is True
+    assert "untitled" not in data
+    assert "untitled" not in data["error"].lower()
+    assert "Mac may be locked" in data["error"]
+    assert not calls["osa"]
+
+
+def test_unreadable_title_names_accessibility_when_macos_refused(monkeypatch):
+    _stub(monkeypatch, title="", panel=False)
+    monkeypatch.setattr(server, "_window_title_blocked", lambda proc="Live": True)
+    data = server._save_set_impl(name="", sleep=NOSLEEP)
+    assert data["title_unreadable"] is True
+    assert "macOS did not let this server read" in data["error"]
+    assert "Accessibility permission" in data["error"]
+
+
+def test_require_titled_tells_the_three_cases_apart(monkeypatch):
+    server._require_titled("MyTrack")
+    with pytest.raises(ValueError, match="untitled"):
+        server._require_titled("Untitled")
+    with pytest.raises(RuntimeError, match="window title"):
+        server._require_titled("")
+
+
 def test_titled_save_in_place_via_menu(monkeypatch):
     calls = _stub(monkeypatch, title="MyTrack", panel=False)
     data = server._save_set_impl(name="", sleep=NOSLEEP)

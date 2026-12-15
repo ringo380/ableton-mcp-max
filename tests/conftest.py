@@ -20,6 +20,9 @@ def _macos_flow_by_default(monkeypatch):
     # No test asks the real Spotlight (or waits on it); the ones that care
     # install their own answer.
     monkeypatch.setattr(server, "_mdfind_named", lambda basename: None)
+    # Nor the real System Events: tests that care say why a title was empty.
+    monkeypatch.setattr(server, "_window_title_blocked",
+                        lambda proc="Live": False)
 
 
 @pytest.fixture

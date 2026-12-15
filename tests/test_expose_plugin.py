@@ -92,7 +92,14 @@ def test_no_empty_slots_returns_error_without_writing():
 
 def test_untitled_set_errors():
     with pytest.raises(ValueError, match="untitled"):
+        _run(_doc(), PARAMS, title_fn=lambda: "Untitled")
+
+
+def test_unreadable_title_is_not_called_untitled():
+    with pytest.raises(RuntimeError) as e:
         _run(_doc(), PARAMS, title_fn=lambda: "")
+    assert "untitled" not in str(e.value).lower()
+    assert "window title" in str(e.value)
 
 
 def test_invalid_track_type_errors():
