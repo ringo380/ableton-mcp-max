@@ -163,6 +163,38 @@ def test_save_set_untitled_errors_without_touching_live(fake):
     assert fake.calls == []
 
 
+def test_save_set_unreadable_title_is_not_reported_as_untitled(fake):
+    # The main window is there but its title reads back empty. That is not an
+    # untitled set (Live titles that "Untitled"), and nothing is sent to Live.
+    fake.title = ""
+    out = server._save_set_impl(sleep=NOSLEEP)
+    assert out["saved"] is False and out["title_unreadable"] is True
+    assert "untitled" not in out
+    assert "untitled" not in out["error"].lower()
+    assert "main window" in out["error"]
+    assert "Accessibility" not in out["error"]      # a macOS-only cause
+    assert fake.calls == []
+
+
+def test_als_tools_tell_unreadable_from_untitled(fake):
+    fake.title = ""
+    with pytest.raises(RuntimeError) as e:
+        server._serum_fx_resolve_path(None, None)
+    assert "window title" in str(e.value)
+    assert "untitled" not in str(e.value).lower()
+    assert "Accessibility" not in str(e.value)
+
+    fake.title = "Untitled* - Ableton Live 12 Suite"
+    with pytest.raises(ValueError, match="untitled"):
+        server._serum_fx_resolve_path(None, None)
+
+
+def test_als_tools_report_no_live_as_unreadable_not_untitled(fake):
+    fake.alive = False                  # no Live on the port: title reads ""
+    with pytest.raises(RuntimeError, match="window title"):
+        server._serum_fx_resolve_path(None, None)
+
+
 def test_save_set_titled_saves_in_place(fake):
     fake.title = "Song* - Ableton Live 12 Suite"
     fake.on_menu["Save Live Set"] = lambda: setattr(
