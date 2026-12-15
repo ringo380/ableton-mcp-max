@@ -2053,6 +2053,58 @@ def _live_window_title(proc=_LIVE_PROC):
         'to get name of window 1' % proc)
 
 
+def _window_title_blocked(proc=_LIVE_PROC):
+    """True when macOS refused the window read because the app running this
+    server has no Accessibility permission. Seam for tests."""
+    if IS_WINDOWS:
+        return False
+    try:
+        res = subprocess.run(
+            ["/usr/bin/osascript", "-e",
+             'tell application "System Events" to tell process "%s" '
+             'to get name of window 1' % proc],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=20)
+    except Exception:
+        return False
+    err = res.stderr.decode("utf-8", "replace")
+    # The wording is localized; the error numbers are not.
+    return ("assistive access" in err or "(-1719)" in err
+            or "(-25211)" in err)
+
+
+def _title_unreadable_error():
+    """Why an empty window title was read, as a message the user can act on.
+    An empty title is NOT an untitled set (Live names that 'Untitled')."""
+    if IS_WINDOWS:
+        return ("Could not read Live's window title, so the open set cannot be "
+                "identified. Check that Live's main window is open, then retry.")
+    if _window_title_blocked():
+        return ("macOS did not let this server read Live's window title, so the "
+                "open set cannot be identified. Give Accessibility permission to "
+                "the app that runs this server (System Settings - Privacy & "
+                "Security - Accessibility), restart that app, then retry.")
+    return ("Could not read Live's window title, so the open set cannot be "
+            "identified. The Mac may be locked or Live may be busy - retry. If "
+            "it keeps happening, check that the app that runs this server has "
+            "Accessibility permission (System Settings - Privacy & Security - "
+            "Accessibility).")
+
+
+def _title_unreadable_result(app):
+    """save_set's answer when the window title could not be read."""
+    return {"app": app, "saved": False, "title_unreadable": True, "title": "",
+            "error": _title_unreadable_error()}
+
+
+def _require_titled(title, why=""):
+    """Raise unless `title` names a set that has a file on disk."""
+    if not (title or "").strip():
+        raise RuntimeError(_title_unreadable_error())
+    if is_untitled_title(title):
+        raise ValueError("Set is untitled - save it first via save_set_as, "
+                         "then retry%s." % why)
+
+
 def _live_window_count(proc=_LIVE_PROC):
     """Number of windows on the Live process (0 if unreadable / screen locked).
     Live's Save-As path panel appears as an EXTRA standard window (not an
@@ -2383,6 +2435,8 @@ def _win_save_set_impl(name="", sleep=time.sleep):
     pid, hwnd, exe = _win_live()
     raw = _win.window_title(hwnd)
     title = plat.set_title_from_window_title(_os_name(), raw)
+    if not (title or "").strip():
+        return _title_unreadable_result(exe)
     if is_untitled_title(title):
         return {"app": exe, "saved": False, "untitled": True, "title": title,
                 "error": ("Set is untitled (no file on disk). Pass a name "
@@ -2651,6 +2705,8 @@ def _save_set_impl(name="", sleep=time.sleep):
     title = _live_window_title()
     if name:
         return _save_as_impl(name, sleep=sleep)
+    if not (title or "").strip():
+        return _title_unreadable_result(app)
     if is_untitled_title(title):
         return {"app": app, "saved": False, "untitled": True, "title": title,
                 "error": ("Set is untitled (no file on disk). Pass a name "
@@ -2928,7 +2984,10 @@ def save_set(ctx: Context, name: str = "") -> str:
     the tool controls the NAME, not the directory. A name may not contain '/'
     or ':' (on Windows, none of \\ / : * ? " < > | either).
 
-    Returns JSON {ok, data:{saved, title|name, path?, untitled?, error?}}.
+    Returns JSON {ok, data:{saved, title|name, path?, untitled?,
+    title_unreadable?, error?}}. title_unreadable means Live's window title
+    could not be read (on macOS usually a missing Accessibility permission for
+    the app that runs this server); it does not mean the set is untitled.
     'path' is the saved file: exact on Windows (read off the Save dialog),
     best-effort on macOS (it searches common save folders). Confirmation is by
     the window title; verify on disk if it matters.
@@ -3972,9 +4031,7 @@ def _arr_auto_impl(ableton, lanes, reload, save_impl, reload_impl,
     reload_impl, read/write) so it is unit-testable without Live. Mutates the
     on-disk .als; returns the result dict."""
     title = _live_window_title()
-    if is_untitled_title(title):
-        raise ValueError("Set is untitled - save it first via save_set_as, then "
-                         "retry (arrangement automation patches the .als on disk).")
+    _require_titled(title, " (arrangement automation patches the .als on disk)")
     # Resolve from Live's log (handles arbitrary dirs); fall back to a common-root
     # search for a set that was Save-As'd this session (no "Loading document" line).
     path = _current_set_path(title) or _find_saved_set(title)
@@ -4464,9 +4521,7 @@ def _expose_plugin_impl(track_index, device_index, track_type, params, manual,
     else:
         raise ValueError("track_type must be regular, return, or master")
     title = (title_fn or _live_window_title)()
-    if is_untitled_title(title):
-        raise ValueError("Set is untitled - save it first via save_set_as, then "
-                         "retry (exposure patches the .als on disk).")
+    _require_titled(title, " (exposure patches the .als on disk)")
 
     save_res = save_impl()
     if not save_res.get("saved"):
@@ -5002,8 +5057,7 @@ def set_ozone_state(ctx: Context, track_index: int, changes: dict,
 
 def _serum_fx_resolve_path(title_fn, resolve_path):
     title = (title_fn or _live_window_title)()
-    if is_untitled_title(title):
-        raise ValueError("Set is untitled - save it first via save_set_as, then retry.")
+    _require_titled(title)
     path = (resolve_path or (lambda: _current_set_path(title) or _find_saved_set(title)))()
     if not path:
         raise RuntimeError("Could not resolve the current set's .als path "
@@ -10983,6 +11037,8 @@ def ensure_ozone_master(ctx: Context, track_index: int = 0,
         get_ableton_connection()  # fail fast if Live is unreachable
         # Precondition: window is settled pre-change, so this read is reliable.
         pre = json.loads(save_set(ctx, "")).get("data", {})
+        if pre.get("title_unreadable"):
+            return _err(pre.get("error"))
         if pre.get("untitled"):
             return _err("Save the set to a file first (it is untitled), then retry.")
         before = _enumerate_master_devices(ctx, track_index, track_type)

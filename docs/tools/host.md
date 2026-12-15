@@ -86,7 +86,10 @@ The set is saved to Live's last-used save location (Ableton wraps it in a
 the tool controls the NAME, not the directory. A name may not contain '/'
 or ':' (on Windows, none of \ / : * ? " < > | either).
 
-Returns JSON {ok, data:{saved, title|name, path?, untitled?, error?}}.
+Returns JSON {ok, data:{saved, title|name, path?, untitled?,
+title_unreadable?, error?}}. title_unreadable means Live's window title
+could not be read (on macOS usually a missing Accessibility permission for
+the app that runs this server); it does not mean the set is untitled.
 'path' is the saved file: exact on Windows (read off the Save dialog),
 best-effort on macOS (it searches common save folders). Confirmation is by
 the window title; verify on disk if it matters.
